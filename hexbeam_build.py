@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from i18n import tr
 from hexbeam_core import (Design, bow_arc, bow_z, driver_halves, feed_levels,
@@ -190,15 +190,57 @@ def plan_stock(item: str, pieces: List[float], stocks: List[float],
     return PurchaseLine(item, "%.2f m" % s, n, "; ".join(plans), waste)
 
 
+MAX_MIXES = 200      # roll mixes of one total length tried before moving to the next total
+
+
+def _mixes(size: List[int], total: int, first: int = 0) -> Iterator[List[int]]:
+    """Every way to reach `total` as a multiset of roll sizes (counts per size),
+    at most MAX_MIXES of them."""
+    budget = [MAX_MIXES]
+
+    def walk(k: int, left: int, counts: List[int]) -> Iterator[List[int]]:
+        if budget[0] <= 0:
+            return
+        if left == 0:
+            budget[0] -= 1
+            yield counts + [0] * (len(size) - len(counts))
+            return
+        if k >= len(size):
+            return
+        for n in range(left // size[k], -1, -1):
+            yield from walk(k + 1, left - n * size[k], counts + [n])
+
+    yield from walk(first, total, [])
+
+
+def _fits_rolls(pieces: List[float], rolls: List[float]) -> bool:
+    """True when every piece can be cut from the given rolls (no piece spans two rolls):
+    best-fit decreasing, so a positive answer is always a real cutting plan."""
+    free = sorted(rolls)
+    for p in sorted(pieces, reverse=True):
+        fit = [k for k, f in enumerate(free) if f + 1e-9 >= p]
+        if not fit:
+            return False
+        k = min(fit, key=lambda i: free[i])
+        free[k] -= p
+    return True
+
+
 def plan_rolls(item: str, need_m: float, rolls: List[float],
-               longest_piece: float = 0.0, note: str = "", lang: str = "es"
-               ) -> Optional[PurchaseLine]:
+               longest_piece: float = 0.0, note: str = "", lang: str = "es",
+               pieces: Optional[List[float]] = None) -> Optional[PurchaseLine]:
     """Cheapest combination of rolls (any mix of any number of sizes) >= need, with
     at least one roll as long as the longest piece.  Minimal total length first,
-    then the fewest rolls; exact dynamic programming on a 0.1 m grid."""
+    then the fewest rolls; exact dynamic programming on a 0.1 m grid.
+
+    With ``pieces`` (the lengths to cut) the mix must also be a real cutting plan: a
+    piece cannot span two rolls, so the cheapest mix that holds every piece is chosen
+    (the longest piece then sets the roll that must be long enough)."""
     rolls = sorted({r for r in rolls if r > 0})
     if not rolls or need_m <= 0:
         return None
+    if pieces:
+        longest_piece = max(pieces)
     grid = 10
     size = [int(round(r * grid)) for r in rolls]
     need = int(math.ceil(need_m * grid - 1e-6))
@@ -208,7 +250,7 @@ def plan_rolls(item: str, need_m: float, rolls: List[float],
         if not forced:
             n = int(math.ceil(need_m / rolls[-1]))
             return PurchaseLine(item, tr(lang, "bld.roll") % rolls[-1], n, note, 0.0)
-    top = need + max(size)
+    top = need + (2 if pieces else 1) * max(size)
     inf = 1 << 30
     cnt = [inf] * (top + 1)          # fewest rolls whose lengths add up to exactly s
     last = [-1] * (top + 1)          # last roll size index of that combination
@@ -217,6 +259,28 @@ def plan_rolls(item: str, need_m: float, rolls: List[float],
         for k, w in enumerate(size):
             if w <= s and cnt[s - w] + 1 < cnt[s]:
                 cnt[s], last[s] = cnt[s - w] + 1, k
+
+    def mix(total: int) -> List[int]:
+        counts = [0] * len(rolls)
+        while total > 0:
+            counts[last[total]] += 1
+            total -= size[last[total]]
+        return counts
+
+    if pieces:
+        for s in range(need, top + 1):
+            if cnt[s] == inf:
+                continue
+            tried = 0
+            for counts in [mix(s)] + sorted(_mixes(size, s), key=sum):
+                tried += 1
+                if tried > MAX_MIXES:
+                    break
+                if _fits_rolls(pieces, [r for r, n in zip(rolls, counts) for _ in range(n)]):
+                    desc = " + ".join("%dx %g m" % (n, r) for r, n in zip(rolls, counts) if n)
+                    return PurchaseLine(item, desc, sum(counts), note, 100.0 * (s - need_m * grid) / s)
+        n = len(pack(pieces, rolls[-1], 0.0))      # no mix of the allowed sizes fits: largest rolls only
+        return PurchaseLine(item, tr(lang, "bld.roll") % rolls[-1], n, note, 0.0)
     best = None
     for f in forced:
         base = 0 if f is None else size[f]
@@ -231,13 +295,10 @@ def plan_rolls(item: str, need_m: float, rolls: List[float],
         n = int(math.ceil(need_m / rolls[-1]))
         return PurchaseLine(item, tr(lang, "bld.roll") % rolls[-1], n, note, 0.0)
     (total, qty), f, s = best
-    counts = [0] * len(rolls)
+    counts = mix(s)
     if f is not None:
         counts[f] += 1
-    while s > 0:
-        counts[last[s]] += 1
-        s -= size[last[s]]
-    desc = " + ".join("%dx %.0f m" % (n, r) for r, n in zip(rolls, counts) if n)
+    desc = " + ".join("%dx %g m" % (n, r) for r, n in zip(rolls, counts) if n)
     return PurchaseLine(item, desc, qty, note, 100.0 * (total - need_m * grid) / total)
 
 
@@ -337,7 +398,7 @@ def make_build(design: Design, lang: str = "es") -> Build:
     out.wire_total = sum(wire_pieces)
     pl = plan_rolls(T("bld.p_wire") % st.wire_dia_mm, out.wire_total * 1.03,
                     st.stock_wire_roll_m, max(wire_pieces) * 1.03,
-                    T("bld.p_wire_note") % out.wire_total, lang)
+                    T("bld.p_wire_note") % out.wire_total, lang, wire_pieces)
     if pl:
         out.purchase.append(pl)
     pl = plan_stock(T("bld.p_spreaders"), [out.spreader_len] * 6, st.stock_spreader_m,
@@ -347,12 +408,13 @@ def make_build(design: Design, lang: str = "es") -> Build:
     pl = plan_stock(T("bld.p_post"), [out.post_len], st.stock_post_m, True, lang=lang)
     if pl:
         out.purchase.append(pl)
-    cord_total = 6 * cord + 6 * per + sum(2 * (bb.spacer_len + 0.06) for bb in out.bands)
+    cord_pieces = [cord] * 6 + [per] * 6 + [bb.spacer_len + 0.06 for bb in out.bands for _ in range(2)]
+    cord_total = sum(cord_pieces)
     pl = plan_rolls(T("bld.p_cord"), cord_total * 1.10,
                     st.stock_cord_roll_m, 0.0,
                     T("bld.p_cord_note") % (
                         cord_total * 1.10, 6 * cord, 6 * per,
-                        sum(2 * (bb.spacer_len + 0.06) for bb in out.bands)), lang)
+                        sum(2 * (bb.spacer_len + 0.06) for bb in out.bands)), lang, cord_pieces)
     if pl:
         out.purchase.append(pl)
 

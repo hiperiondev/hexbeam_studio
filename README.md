@@ -150,7 +150,8 @@ Three tables with everything needed to build it:
   leg), the tip spacer cords and the vertical **feed-bus jumpers** between bands.
 - **Supporting elements**: spreaders, centre post, support cords and perimeter cord, with lengths and notes.
 - **Purchase plan**: wire rolls, spreaders, post and cord, fitted to the commercial lengths configured in *Design*,
-  with the waste percentage and how the pieces are cut.
+  with the waste percentage and how the pieces are cut. Wire and cord are bought as the cheapest mix of rolls that
+  really holds every piece: a piece is never spliced across two rolls.
 
 ### 5. Plots
 
@@ -253,7 +254,7 @@ segment of the structure is shorter than 8 wire radii (a wire piece that is itse
 **Symmetry and speed.** The antenna is symmetric about the X-Z plane, so simulations use the half `y >= 0` plus a `GX` card
 (about 2.5 times faster, identical results; verified at run time). Optimiser candidates run in parallel (`--jobs`), repeated
 candidates come from a cache, invalid geometries are discarded before simulating, the fine and the extended sweeps form a
-single batch of independent frequencies split into nec2c processes sized by their estimated cost (the deck is built once per batch and the processes never exceed `--jobs`, also in the convergence check), and stages with less than 0.1 % total improvement skip their remaining passes.
+single batch of independent frequencies split into nec2c processes sized by their estimated cost (the deck is built once per batch, the Sommerfeld ground integrals count as a fixed cost per frequency, and a shared gate keeps the number of nec2c processes running at once at or below `--jobs`, however many candidates are scored together and also in the convergence check), and stages with less than 0.1 % total improvement skip their remaining passes. Candidates whose dimensions agree to a nanometre count as one.
 
 **Final scale.** The last polish, the final sweeps, the exported deck and the convergence reference use the same
 segmentation scale (`--final-scale`, default 2), so what is optimised is what is reported.

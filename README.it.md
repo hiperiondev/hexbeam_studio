@@ -156,7 +156,8 @@ Tre tabelle con tutto il necessario per costruire:
   bande.
 - **Elementi di supporto**: spreader, palo centrale, cordini di sostegno e cordino perimetrale, con lunghezze e note.
 - **Piano di acquisto**: rotoli di filo, spreader, palo e cordino, adattati alle lunghezze commerciali configurate in
-  *Progetto*, con la percentuale di scarto e il modo in cui si tagliano i pezzi.
+  *Progetto*, con la percentuale di scarto e il modo in cui si tagliano i pezzi. Il filo e il cordino si acquistano come
+  la combinazione di rotoli più economica che contiene davvero tutti i pezzi: un pezzo non viene mai giuntato tra due rotoli.
 
 ### 5. Grafici
 
@@ -264,7 +265,7 @@ Nessun segmento della struttura è più corto di 8 raggi del filo (un tratto di 
 scheda `GX` (circa 2.5 volte più veloce, risultati identici; verificato in esecuzione). I candidati dell'ottimizzatore
 vengono valutati in parallelo (`--jobs`), quelli ripetuti provengono da una cache, le geometrie non valide vengono scartate
 prima di simulare, la scansione fine e quella estesa formano un unico lotto di frequenze indipendenti e le fasi con un
-miglioramento totale inferiore allo 0.1 % saltano le passate restanti. Il lotto è suddiviso in processi nec2c dimensionati in base al costo stimato (il deck viene costruito una volta per lotto e i processi non superano mai `--jobs`, nemmeno nella verifica di convergenza).
+miglioramento totale inferiore allo 0.1 % saltano le passate restanti. Il lotto è suddiviso in processi nec2c dimensionati in base al costo stimato (il deck viene costruito una volta per lotto, gli integrali di Sommerfeld del terreno contano come un costo fisso per frequenza e un cancello condiviso mantiene il numero di processi nec2c simultanei a `--jobs` o meno, per quanti candidati vengano valutati insieme e anche nella verifica di convergenza). I candidati le cui dimensioni coincidono fino al nanometro contano come uno.
 
 **Scala finale.** L'ultima rifinitura, le scansioni finali, il deck esportato e il riferimento della verifica di
 convergenza usano la stessa scala di segmentazione (`--final-scale`, 2 per impostazione predefinita), così ciò che si

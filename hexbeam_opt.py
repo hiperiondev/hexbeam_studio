@@ -126,7 +126,7 @@ def score_eval(ev: BandEval, st) -> float:
 
 @dataclass
 class Candidate:
-    vec: List[float]
+    """Summary of one scored candidate (focus-band metrics of its simulation)."""
     swr_mean: float
     swr_max: float
     fb: float
@@ -349,6 +349,7 @@ class Optimizer:
         self.b_real = b_real
         self.warm = warm
         self.jobs = default_jobs(self.st)
+        self._gate = threading.BoundedSemaphore(self.jobs)   # nec2c processes running at once <= jobs
         self.result = OptResult(design)
         self.n_sims = 0
         self.stage = ""
@@ -433,7 +434,8 @@ class Optimizer:
         computed (False: served from the cache)."""
         bands = design.active_bands()
         key = (design.settings.ground, design.settings.ground_rc, focus.name, n_freq, scale,
-               tuple((b.name, tuple(vec_of(design.params[b.name]))) for b in bands))
+               tuple((b.name, tuple(round(x, 9) for x in vec_of(design.params[b.name])))
+                     for b in bands))        # dimensions that differ below a nanometre are one candidate
         with self._lock:
             hit = self._cache.get(key)
         if hit is not None:
@@ -441,7 +443,7 @@ class Optimizer:
         plan = {b.name: (focus_freqs(b, n_freq) if b.name == focus.name
                          else context_freqs(b)) for b in bands}
         res = evaluate_multi(design, plan, [b.name for b in bands], scale, jobs=jobs,
-                             keep_pattern=False)
+                             keep_pattern=False, gate=self._gate)
         ev = res[focus.name]
         total = score_eval(ev, design.settings) * focus.weight
         worst = total
@@ -470,8 +472,7 @@ class Optimizer:
         self._bump()
         if fresh and ev.ok and ev.fb_db == ev.fb_db:       # a repeated candidate is recorded once
             with self._lock:
-                hist.append(Candidate(list(vec), ev.swr_mean, ev.swr_max,
-                                      ev.fb_db, ev.gain_dbi, s, self.stage))
+                hist.append(Candidate(ev.swr_mean, ev.swr_max, ev.fb_db, ev.gain_dbi, s, self.stage))
         return s, ev
 
     def _batch(self, design: Design, band: Band, vecs: List[List[float]],
@@ -480,8 +481,9 @@ class Optimizer:
         """Score several candidates at once.  The cores are shared between them: when there
         are fewer candidates than cores (the neighbours of a compass step, a handful of
         top candidates) every candidate also splits its frequency list over the spare
-        cores, so none of them stays idle; the numbers are the same."""
-        spare = max(1, self.jobs // max(1, len(vecs)))
+        cores (rounded up, so none of them stays idle), while the gate keeps the number
+        of nec2c processes running at once at ``jobs``; the numbers are the same."""
+        spare = max(1, -(-self.jobs // max(1, len(vecs))))
         return self._map(lambda v: (self._score_vec(design, band, v, n_freq, scale,
                                                     hist, spare)[0], v), vecs)
 

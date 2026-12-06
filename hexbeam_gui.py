@@ -49,8 +49,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hexbeam_run import QUALITY, export_all, optimise  # noqa: E402
 from hexbeam_build import Build, make_build  # noqa: E402
 from hexbeam_core import (BAND_DB, GROUND_PRESETS, WIRE_PRESETS, Band, Design,  # noqa: E402
-                          default_bands, find_nec2c, initial_params, validate_geometry,
-                          validate_settings)
+                          assign_heights, default_bands, find_nec2c, initial_params,
+                          validate_geometry, validate_settings)
 from hexbeam_opt import EtaClock, OptResult, simulate_current  # noqa: E402
 from hexbeam_report import bandwidth_swr2, fig_side_view, fig_top_view, make_figures  # noqa: E402
 import i18n  # noqa: E402
@@ -229,6 +229,7 @@ class App(ctk.CTk):
         self.band3d = ""
         self.view3d = "iso"            # camera preset of the 3-D antenna
         self.zoom3d = 1.0
+        self._dense = (None, None)     # (band evaluation, its dense pattern grid)
         self.log_buf: List[str] = []
         self._last_prog = ""
         self.eta = EtaClock()
@@ -603,6 +604,7 @@ class App(ctk.CTk):
             st.stock_cord_roll_m = stocks["stock_cord"]
             st.spreader_cuttable = bool(self.sv["cuttable"].get())
             st.fast_ground_search = bool(self.sv["fast_ground"].get())
+            assign_heights(self.design, self.design.params)    # the stack follows the geometry options
         st.lang = self.lang
         return self.design
 
@@ -770,6 +772,14 @@ class App(ctk.CTk):
         self.view3d, self.zoom3d = key, 1.0
         self._draw3d(True)
 
+    def _dense_of(self, ev) -> Optional[dict]:
+        """Dense gain grid of a band evaluation; rebuilt only when the evaluation changes."""
+        if not (ev and ev.pattern):
+            return None
+        if self._dense[0] is not ev:
+            self._dense = (ev, dense_pattern(ev.pattern, 1.0))
+        return self._dense[1]
+
     def _draw3d(self, keep_view: bool = False) -> None:
         """Redraw the 3-D tab: the constructed antenna or the radiation pattern of the band.
         The camera the user set with the mouse is kept unless a preset is chosen."""
@@ -779,7 +789,6 @@ class App(ctk.CTk):
         self.fig3d.clear()
         antenna = self.mode3d_names.get(self.mode3d_var.get(), "antenna") == "antenna"
         ev = self.result.evals.get(self.band3d) if self.result else None
-        dn = dense_pattern(ev.pattern, 1.0) if ev and ev.pattern else None
         if antenna:
             if not (self.build and self.design.params):
                 self.fig3d.text(0.5, 0.5, self.t("ui.view3d_no_antenna"), ha="center")
@@ -790,7 +799,7 @@ class App(ctk.CTk):
                     ax.view_init(elev=cam[0], azim=cam[1])
                 ax.set_box_aspect(ax.get_box_aspect(), zoom=self.zoom3d)
                 self.fig3d.subplots_adjust(left=0.0, right=1.0, top=1.0, bottom=0.0)
-        elif dn is None:
+        elif (dn := self._dense_of(ev)) is None:
             self.fig3d.text(0.5, 0.5, self.t("ui.aun_no_hay_datos_para_este_grafico"), ha="center")
         else:
             ax = self.fig3d.add_subplot(111, projection="3d")
@@ -1042,9 +1051,13 @@ class App(ctk.CTk):
         if not self.read_ok:
             return
         p = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")])
-        if p:
+        if not p:
+            return
+        try:
             with open(p, "w", encoding="utf-8") as fh:
                 fh.write(self.design.to_json())
+        except OSError as e:
+            messagebox.showerror("Hexbeam", "%s\n%s" % (p, e))
 
     def _load(self) -> None:
         if self._busy():

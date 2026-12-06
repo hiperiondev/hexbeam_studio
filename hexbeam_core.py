@@ -1368,12 +1368,15 @@ def _check_symmetry(binary: str) -> bool:
 
 NEC_SECONDS_PER_SEG3 = 1e-9   # nec2c time of one frequency is about this times n_seg**3 (slow core)
 NO_SYMMETRY_COST = 3.0        # cost factor of a structure simulated without the mirror card
+SOMMERFELD_SECONDS = 0.03     # fixed extra time (s) per frequency of the Sommerfeld ground integrals (GN 2)
 MIN_RUN_S = 0.1               # least work worth one nec2c process (its start-up costs a few ms)
 
 
-def freq_cost(n_seg: int, symmetric: bool = True) -> float:
-    """Estimated nec2c time (s) of one frequency of a structure of ``n_seg`` segments."""
-    return NEC_SECONDS_PER_SEG3 * float(n_seg) ** 3 * (1.0 if symmetric else NO_SYMMETRY_COST)
+def freq_cost(n_seg: int, symmetric: bool = True, ground_s: float = 0.0) -> float:
+    """Estimated nec2c time (s) of one frequency of a structure of ``n_seg`` segments;
+    ``ground_s`` is the size-independent time of the ground model of that frequency
+    (``SOMMERFELD_SECONDS`` for the Sommerfeld ground, 0 otherwise)."""
+    return NEC_SECONDS_PER_SEG3 * float(n_seg) ** 3 * (1.0 if symmetric else NO_SYMMETRY_COST) + ground_s
 
 
 def nec_timeout(n_seg: int, n_freq: int, symmetric: bool = True) -> int:
@@ -1406,7 +1409,8 @@ def evaluate_multi(design: Design, plan: Dict[str, List[float]],
                    seg_scale: float = 1.0,
                    seg_freq: Optional[float] = None,
                    jobs: int = 1, keep_pattern: bool = True,
-                   on_done: Optional[Callable[[int, int], None]] = None) -> Dict[str, BandEval]:
+                   on_done: Optional[Callable[[int, int], None]] = None,
+                   gate: Optional[threading.Semaphore] = None) -> Dict[str, BandEval]:
     """
     Simulate several bands of the SAME complete structure with nec2c.
 
@@ -1422,6 +1426,9 @@ def evaluate_multi(design: Design, plan: Dict[str, List[float]],
     on_done        called as ``on_done(frequencies_done, frequencies_total)`` whenever a
                    nec2c run finishes (from the worker threads); with it the frequency
                    list is split into one run per frequency so the calls are frequent
+    gate           semaphore shared by concurrent callers: a nec2c process only runs while it
+                   holds one of its permits, so that however many threads are simulating, no
+                   more than the permits of the gate (the CPU workers) run at the same time
 
     The deck of the structure is built once and shared by every chunk.
     """
@@ -1442,7 +1449,8 @@ def evaluate_multi(design: Design, plan: Dict[str, List[float]],
     if on_done is not None:
         n_chunks = len(allf)                       # one nec2c run per frequency
     else:
-        per_chunk = max(1, int(math.ceil(MIN_RUN_S / max(freq_cost(n_seg, symmetric), 1e-9))))
+        ground_s = SOMMERFELD_SECONDS if (st.ground == "real" and not st.ground_rc) else 0.0
+        per_chunk = max(1, int(math.ceil(MIN_RUN_S / max(freq_cost(n_seg, symmetric, ground_s), 1e-9))))
         n_chunks = max(1, min(int(jobs), len(allf) // per_chunk))
     chunks = [allf[i::n_chunks] for i in range(n_chunks)]
     args = [(st, nec, head, n_seg, ch, [f for f in ch if f in rp], symmetric) for ch in chunks]
@@ -1450,7 +1458,11 @@ def evaluate_multi(design: Design, plan: Dict[str, List[float]],
     count_lock = threading.Lock()
 
     def run(a):
-        part = _simulate_chunk(*a)
+        if gate is None:
+            part = _simulate_chunk(*a)
+        else:
+            with gate:
+                part = _simulate_chunk(*a)
         if on_done is not None:
             with count_lock:         # callbacks arrive in the order of their counts
                 count[0] += len(a[4])

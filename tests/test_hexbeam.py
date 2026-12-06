@@ -382,6 +382,47 @@ class RobustnessTests(unittest.TestCase):
         long_roll = plan_rolls("w", 60.0, [20, 100], 70.0)          # the forced roll is the 100 m one
         self.assertIn("100 m", long_roll.stock)
 
+    def test_plan_rolls_buys_rolls_the_pieces_can_be_cut_from(self):
+        # a piece cannot span two rolls: 25 + 50 m would hold 60 m of 30 m pieces on paper only
+        self.assertEqual(plan_rolls("w", 60.0, [25, 50]).stock, "1x 25 m + 1x 50 m")
+        p = plan_rolls("w", 60.0, [25, 50], 0.0, "", "en", [30.0, 30.0])
+        self.assertEqual((p.qty, p.stock), (2, "2x 50 m"))
+        p = plan_rolls("w", 40.0, [30, 20, 25], 0.0, "", "en", [25.0, 25.0])      # 20 + 25 m cannot hold 25 + 25
+        self.assertEqual(p.stock, "2x 25 m")
+        p = plan_rolls("w", 200.0, [25, 12.5], 0.0, "", "en", [12.0] * 16)        # half rolls hold one piece
+        self.assertEqual((p.qty, p.stock), (8, "8x 25 m"))
+
+    def test_plan_rolls_plan_is_always_a_real_cutting_plan(self):
+        import random
+        import re as _re
+
+        def can_cut(pieces, free):
+            if not pieces:
+                return True
+            head, rest = pieces[0], pieces[1:]
+            for k, f in enumerate(free):
+                if f + 1e-9 >= head and (f not in free[:k]):
+                    left = list(free)
+                    left[k] = f - head
+                    if can_cut(rest, left):
+                        return True
+            return False
+
+        rng = random.Random(11)
+        for _ in range(60):
+            sizes = sorted(rng.sample([5.0, 10.0, 12.5, 20.0, 25.0, 50.0, 100.0], rng.randint(1, 4)))
+            pieces = sorted((round(rng.uniform(1.0, 30.0), 1) for _ in range(rng.randint(1, 6))), reverse=True)
+            if max(pieces) > sizes[-1]:
+                continue
+            p = plan_rolls("w", sum(pieces) * 1.03, sizes, 0.0, "", "en", pieces)
+            mix = [(int(n), float(r)) for n, r in _re.findall(r"(\d+)x ([\d.]+) m", p.stock)]
+            if not mix:
+                mix = [(p.qty, sizes[-1])]
+            rolls = [r for n, r in mix for _ in range(n)]
+            self.assertEqual(len(rolls), p.qty)
+            self.assertGreaterEqual(sum(rolls) + 1e-9, sum(pieces) * 1.03, (sizes, pieces, p))
+            self.assertTrue(can_cut(pieces, rolls), (sizes, pieces, p))
+
     def test_every_language_has_the_new_keys(self):
         for lang in i18n.available():
             for k in ("val.dup_band", "val.swr", "opt.err_sim"):
@@ -447,9 +488,9 @@ class RobustnessTests(unittest.TestCase):
     def test_pareto_front_matches_brute_force(self):
         import random
         rng = random.Random(5)
-        cs = [Candidate([0.0], rng.uniform(1.0, 4.0), 5.0, rng.uniform(0.0, 25.0),
+        cs = [Candidate(rng.uniform(1.0, 4.0), 5.0, rng.uniform(0.0, 25.0),
                         rng.uniform(5.0, 10.0), 0.0, "C") for _ in range(300)]
-        cs += [Candidate([0.0], cs[0].swr_mean, 5.0, cs[0].fb, cs[0].gain, 0.0, "C")]
+        cs += [Candidate(cs[0].swr_mean, 5.0, cs[0].fb, cs[0].gain, 0.0, "C")]
         front = pareto_front(cs)
         for a in cs:
             dominated = any(b.swr_mean <= a.swr_mean and b.fb >= a.fb and b.gain >= a.gain and
@@ -642,6 +683,97 @@ class ModelChecksTests(unittest.TestCase):
         self.assertEqual(peak[0], 1)
         self.assertEqual([n for n, _ in counts], sorted(n for n, _ in counts))
         self.assertEqual(counts[-1][0], counts[-1][1])
+
+    def test_gate_limits_the_nec2c_processes_running_at_once(self):
+        import threading
+        import time
+        import hexbeam_core as hc
+        d = make_design(["20m", "15m"])
+        active, peak, guard = [0], [0], threading.Lock()
+
+        def fake_chunk(st, nec, head, n_seg, ch, pat, sym):
+            with guard:
+                active[0] += 1
+                peak[0] = max(peak[0], active[0])
+            time.sleep(0.02)
+            with guard:
+                active[0] -= 1
+            return True, "", {}
+
+        saved = (hc.find_nec2c, hc.symmetry_ok, hc._simulate_chunk)
+        hc.find_nec2c, hc.symmetry_ok, hc._simulate_chunk = (lambda *_: "nec2c"), (lambda *_: True), fake_chunk
+        try:
+            try:
+                hc.evaluate_multi(d, {"20m": freq_list(14.0, 14.35, 12), "15m": freq_list(21.0, 21.45, 12)},
+                                  [], 1.0, jobs=8, on_done=lambda *_: None, gate=threading.BoundedSemaphore(2))
+            except Exception:  # noqa: BLE001  (the empty fake results are not parsed here)
+                pass
+        finally:
+            hc.find_nec2c, hc.symmetry_ok, hc._simulate_chunk = saved
+        self.assertEqual(peak[0], 2)
+
+    def test_optimiser_gate_holds_one_permit_per_job(self):
+        import hexbeam_opt as ho
+        opt = ho.Optimizer(make_design(["20m"]))
+        got = [opt._gate.acquire(blocking=False) for _ in range(opt.jobs + 1)]
+        try:
+            self.assertEqual(got, [True] * opt.jobs + [False])
+        finally:
+            for ok in got:
+                if ok:
+                    opt._gate.release()
+
+    def test_sommerfeld_ground_costs_more_per_frequency_and_splits_into_more_runs(self):
+        import hexbeam_core as hc
+        self.assertAlmostEqual(hc.freq_cost(200, True, hc.SOMMERFELD_SECONDS) - hc.freq_cost(200, True),
+                               hc.SOMMERFELD_SECONDS)
+        self.assertGreater(hc.freq_cost(200, False), hc.freq_cost(200, True))
+        plan = {"20m": freq_list(14.0, 14.35, 12)}
+        runs = {}
+        saved = (hc.find_nec2c, hc.symmetry_ok, hc._simulate_chunk)
+        hc.find_nec2c, hc.symmetry_ok = (lambda *_: "nec2c"), (lambda *_: True)
+        try:
+            for ground, rc in (("free", False), ("real", False), ("real", True)):
+                d = make_design(["20m"], ground=ground)
+                d.settings.ground_rc = rc
+                calls = []
+                hc._simulate_chunk = lambda st, nec, head, n_seg, ch, pat, sym, calls=calls: (
+                    calls.append(len(ch)) or (True, "", {}))
+                try:
+                    hc.evaluate_multi(d, plan, [], 1.0, jobs=8)
+                except Exception:  # noqa: BLE001  (the empty fake results are not parsed here)
+                    pass
+                runs[(ground, rc)] = len(calls)
+        finally:
+            hc.find_nec2c, hc.symmetry_ok, hc._simulate_chunk = saved
+        self.assertGreater(runs[("real", False)], runs[("free", False)])
+        self.assertEqual(runs[("real", True)], runs[("free", False)])
+
+    def test_candidates_equal_to_a_nanometre_are_simulated_once(self):
+        import hexbeam_opt as ho
+        d = make_design(["20m"])
+        calls = []
+
+        def fake(design, plan, pattern_bands=None, seg_scale=1.0, **kw):
+            calls.append(1)
+            return {n: BandEval(n, freqs=list(fl), swr=[1.3] * len(fl), fb_db=12.0, gain_dbi=8.0,
+                                az_peak_deg=0.0) for n, fl in plan.items()}
+
+        saved = ho.evaluate_multi
+        ho.evaluate_multi = fake
+        try:
+            opt = ho.Optimizer(d)
+            opt._begin(0.0, 1.0, "unit", 100)
+            band = d.active_bands()[0]
+            v = vec_of(d.params[band.name])
+            hist = []
+            opt._score_vec(d, band, v, 5, 1.0, hist)
+            opt._score_vec(d, band, [x + 1e-12 for x in v], 5, 1.0, hist)
+            opt._score_vec(d, band, [x * 1.01 for x in v], 5, 1.0, hist)
+        finally:
+            ho.evaluate_multi = saved
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(hist), 2)
 
     def test_optimised_dimensions_stay_in_the_design_when_the_final_sweep_fails(self):
         import copy
@@ -975,9 +1107,9 @@ class OptimiserHelpersTests(unittest.TestCase):
         self.assertGreater(score_eval(BandEval("x", ok=False), st), 100.0)
 
     def test_pareto_uses_last_stage_only(self):
-        a = Candidate([0.0], 2.0, 3.0, 5.0, 8.0, 1.0, "A")
-        b = Candidate([0.0], 1.5, 2.0, 12.0, 9.0, 0.5, "C")
-        c = Candidate([0.0], 1.8, 2.5, 10.0, 8.5, 0.6, "C")
+        a = Candidate(2.0, 3.0, 5.0, 8.0, 1.0, "A")
+        b = Candidate(1.5, 2.0, 12.0, 9.0, 0.5, "C")
+        c = Candidate(1.8, 2.5, 10.0, 8.5, 0.6, "C")
         front = pareto_front([a, b, c])
         self.assertNotIn(a, front)
         self.assertIn(b, front)
@@ -1373,6 +1505,66 @@ class GuiSmokeTests(unittest.TestCase):
             app._build_ui()
             self.assertEqual(str(app.btn_cancel.cget("state")), "disabled")   # no worker is alive
         finally:
+            app.destroy()
+
+    def test_reading_the_settings_refreshes_the_stack_heights(self):
+        try:
+            import hexbeam_gui
+        except ImportError:
+            self.skipTest("customtkinter missing")
+        app = hexbeam_gui.App()
+        try:
+            app.update()
+            app._set_lang("en")
+            app._calc_initial()
+            upper, lower = sorted(app.design.params, key=lambda n: app.design.params[n].z)[:2]
+            app.sv["pitch"].set("0.5")
+            app._read()
+            self.assertGreaterEqual(app.design.params[lower].z - app.design.params[upper].z, 0.5 - 1e-9)
+        finally:
+            app.destroy()
+
+    def test_a_failed_save_is_reported(self):
+        try:
+            import hexbeam_gui
+        except ImportError:
+            self.skipTest("customtkinter missing")
+        app = hexbeam_gui.App()
+        shown = []
+        saved = (hexbeam_gui.filedialog.asksaveasfilename, hexbeam_gui.messagebox.showerror)
+        hexbeam_gui.filedialog.asksaveasfilename = lambda **kw: os.path.join(tempfile.gettempdir(), "no_dir_x", "a.json")
+        hexbeam_gui.messagebox.showerror = lambda *a, **kw: shown.append(a)
+        try:
+            app.update()
+            app._save()
+        finally:
+            hexbeam_gui.filedialog.asksaveasfilename, hexbeam_gui.messagebox.showerror = saved
+            app.destroy()
+        self.assertEqual(len(shown), 1)
+
+    def test_dense_pattern_grid_is_built_once_per_evaluation(self):
+        try:
+            import hexbeam_gui
+        except ImportError:
+            self.skipTest("customtkinter missing")
+        import types
+        app = hexbeam_gui.App()
+        built = []
+        saved = hexbeam_gui.dense_pattern
+        hexbeam_gui.dense_pattern = lambda pattern, step=1.0: built.append(1) or {"grid": len(built)}
+        try:
+            ev1, ev2 = types.SimpleNamespace(pattern=[(0.0, 0.0, 1.0)]), types.SimpleNamespace(pattern=[(0.0, 0.0, 2.0)])
+            first = app._dense_of(ev1)
+            self.assertIs(app._dense_of(ev1), first)
+            self.assertEqual(len(built), 1)
+            second = app._dense_of(ev2)
+            self.assertIsNot(second, first)
+            self.assertIs(app._dense_of(ev2), second)
+            self.assertEqual(len(built), 2)
+            self.assertIsNone(app._dense_of(types.SimpleNamespace(pattern=[])))
+            self.assertIsNone(app._dense_of(None))
+        finally:
+            hexbeam_gui.dense_pattern = saved
             app.destroy()
 
 

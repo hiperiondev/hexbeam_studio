@@ -154,7 +154,8 @@ Tres tablas con todo lo necesario para construir:
   cada tramo), las cuerdas separadoras de puntas y los **puentes del bus de alimentación** verticales entre bandas.
 - **Elementos de soporte**: spreaders, poste central, cuerdas de soporte y cuerda perimetral, con largos y notas.
 - **Plan de compra**: rollos de alambre, spreaders, poste y cuerda, ajustados a los largos comerciales configurados en
-  *Diseño*, con el porcentaje de desperdicio y cómo se cortan las piezas.
+  *Diseño*, con el porcentaje de desperdicio y cómo se cortan las piezas. El alambre y la cuerda se compran como la
+  combinación de rollos más barata que realmente contiene todas las piezas: una pieza nunca se empalma entre dos rollos.
 
 ### 5. Gráficos
 
@@ -262,7 +263,7 @@ mide menos de 8 radios del alambre (un tramo de alambre que ya es más corto con
 una tarjeta `GX` (unas 2.5 veces más rápido, resultados idénticos; se verifica al ejecutar). Los candidatos del optimizador se
 evalúan en paralelo (`--jobs`), los repetidos salen de una caché, las geometrías inválidas se descartan antes de simular, el
 barrido fino y el ampliado forman un único lote de frecuencias independientes y las etapas con una mejora total inferior al
-0.1 % omiten las pasadas restantes. Ese lote se reparte en procesos nec2c dimensionados por su coste estimado (el deck se construye una vez por lote y los procesos nunca superan `--jobs`, tampoco en la verificación de convergencia).
+0.1 % omiten las pasadas restantes. Ese lote se reparte en procesos nec2c dimensionados por su coste estimado (el deck se construye una vez por lote, las integrales de Sommerfeld del suelo cuentan como un coste fijo por frecuencia y una compuerta compartida mantiene el número de procesos nec2c simultáneos en `--jobs` o menos, por muchos candidatos que se puntúen a la vez y también en la verificación de convergencia). Los candidatos cuyas dimensiones coinciden hasta el nanómetro cuentan como uno.
 
 **Escala final.** El último pulido, los barridos finales, el deck exportado y la referencia de la verificación de
 convergencia usan la misma escala de segmentación (`--final-scale`, 2 por defecto), de modo que lo optimizado es lo informado.
