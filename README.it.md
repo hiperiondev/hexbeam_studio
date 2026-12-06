@@ -67,7 +67,7 @@ il `nec2c.exe` incluso in `nec_win/` quando non si trova un altro `nec2c`.
 ```bash
 git clone <URL del proprio repository> hexbeam
 cd hexbeam
-python3 hexbeam.py          # apre l'interfaccia grafica
+python3 hexbeam_studio.py          # apre l'interfaccia grafica
 ```
 
 ## Avvio rapido
@@ -110,7 +110,7 @@ inferiore e superiore, poi `+`).
 | **Materiale e struttura** | Filo dell'elemento (rame nudo, PVC sottile o spesso, CCS, acciaio inox, alluminio; determina la conducibilità e il fattore di accorciamento dovuto all'isolamento), diametro del filo, forma del riflettore (**U** larga banda o **W** classica), raggio massimo della banda più bassa (0 = automatico), arco dello spreader *c* (`z = c·r²`), geometria (**conforme**: i fili seguono gli spreader arcuati; **piana**: un piano per banda), distanza minima e massima tra le bande, gap di alimentazione, lunghezza del segmento della zona di alimentazione, scala finale della mesh, margine per estremità del filo |
 | **Ambiente di simulazione** | Spazio libero o terreno reale, classe di terreno (scarsa, media, buona, acqua di mare), altezza del mozzo dal suolo |
 | **Obiettivi di ottimizzazione** | Obiettivo F/B, ROS obiettivo, impedenza di riferimento, qualità della ricerca (*fast*, *normal*, *thorough*), modello di terreno più rapido nella fase B, partenza dalle dimensioni attuali, processi CPU (0 = tutti) |
-| **Motore nec2c** | Percorso dell'eseguibile `nec2c` (vuoto = automatico: la variabile d'ambiente `NEC2C`, la cartella del programma, `nec_win/` su Windows e poi il `PATH`) |
+| **Motore nec2c** | Percorso dell'eseguibile `nec2c` (vuoto = automatico: la variabile d'ambiente `NEC2C`, la cartella del programma (`src/` o la radice del progetto), `nec_win/` su Windows e poi il `PATH`) |
 | **Lunghezze commerciali** | Spreader, palo centrale, rotoli di filo e di cordino disponibili sul proprio mercato; se gli spreader si possono tagliare su misura |
 
 I tre pulsanti in fondo sono **Calcola le dimensioni iniziali** (modello in scala), **Carica progetto** e
@@ -226,16 +226,16 @@ esportazione alla volta.
 
 ```bash
 # ottimizzare cinque bande su terreno reale, mozzo a 10 m
-python3 hexbeam.py --cli --bands 20m,17m,15m,12m,10m --out risultato --quality normal --ground real --height 10
+python3 hexbeam_studio.py --cli --bands 20m,17m,15m,12m,10m --out risultato --quality normal --ground real --height 10
 
 # simulare di nuovo un progetto salvato senza ottimizzare
-python3 hexbeam.py --cli --load risultato/hexbeam_project.json --simulate-only --out risultato
+python3 hexbeam_studio.py --cli --load risultato/hexbeam_project.json --simulate-only --out risultato
 
 # continuare a ottimizzare da un progetto salvato
-python3 hexbeam.py --cli --load risultato/hexbeam_project.json --warm --quality thorough --out risultato
+python3 hexbeam_studio.py --cli --load risultato/hexbeam_project.json --warm --quality thorough --out risultato
 
 # banda personalizzata e rapporti in italiano
-python3 hexbeam.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang it --out risultato
+python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang it --out risultato
 ```
 
 | Opzione | Significato |
@@ -328,17 +328,18 @@ del F/B.
 
 | File | Funzione |
 | --- | --- |
-| `hexbeam.py` | Punto di ingresso (GUI e riga di comando) |
-| `hexbeam_core.py` | Database delle bande, geometria 3D conforme, deck NEC-2, esecuzione e lettura di nec2c |
-| `hexbeam_opt.py` | Ottimizzatore della struttura completa, scansioni, verifica di convergenza |
-| `hexbeam_build.py` | Lista di taglio, supporti, segni sugli spreader, piano di acquisto |
-| `hexbeam_pattern.py` | Ricampionamento morbido delle tabelle del diagramma di radiazione |
-| `hexbeam_plots.py` | Vista laterale, ROS / impedenza, diagrammi, superficie 3D |
-| `hexbeam_report.py` | Esportazioni di testo, CSV e PDF |
-| `hexbeam_plans.py` | Disegni di costruzione: i fogli A4 con le dimensioni calcolate |
-| `hexbeam_run.py` | Preset di qualità, `optimise()` ed `export_all()` condivisi da CLI e GUI |
-| `hexbeam_gui.py` | Interfaccia CustomTkinter |
-| `i18n/` | Un modulo per lingua (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
+| `hexbeam_studio.py` | Punto di ingresso nella radice del progetto: avvia la GUI o la riga di comando |
+| `src/hexbeam.py` | Parser della riga di comando e funzione di ingresso |
+| `src/hexbeam_core.py` | Database delle bande, geometria 3D conforme, deck NEC-2, esecuzione e lettura di nec2c |
+| `src/hexbeam_opt.py` | Ottimizzatore della struttura completa, scansioni, verifica di convergenza |
+| `src/hexbeam_build.py` | Lista di taglio, supporti, segni sugli spreader, piano di acquisto |
+| `src/hexbeam_pattern.py` | Ricampionamento morbido delle tabelle del diagramma di radiazione |
+| `src/hexbeam_plots.py` | Vista laterale, ROS / impedenza, diagrammi, superficie 3D |
+| `src/hexbeam_report.py` | Esportazioni di testo, CSV e PDF |
+| `src/hexbeam_plans.py` | Disegni di costruzione: i fogli A4 con le dimensioni calcolate |
+| `src/hexbeam_run.py` | Preset di qualità, `optimise()` ed `export_all()` condivisi da CLI e GUI |
+| `src/hexbeam_gui.py` | Interfaccia CustomTkinter |
+| `src/i18n/` | Un modulo per lingua (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
 | `nec_win/` | `nec2c.exe` per Windows, trovato automaticamente su quel sistema |
 | `tests/` | Test unitari |
 | `tools/make_screenshots.py` | Rigenera gli screenshot di questa documentazione |
@@ -354,7 +355,7 @@ I test che richiedono `nec2c` vengono saltati se non è installato.
 
 ## Lingue
 
-Ogni lingua è un file indipendente `i18n/lang_<codice>.py` con `STRINGS` (testi dell'interfaccia e dei rapporti) e `HELP`
+Ogni lingua è un file indipendente `src/i18n/lang_<codice>.py` con `STRINGS` (testi dell'interfaccia e dei rapporti) e `HELP`
 (aiuti, fino a 1024 caratteri ciascuno). Per aggiungere una lingua copiare `lang_en.py` come `lang_xx.py` e tradurne i
 valori; compare da sola nel selettore della lingua e in `--lang`. I test verificano che tutte le lingue abbiano le stesse
 chiavi e gli stessi segnaposto di formato.

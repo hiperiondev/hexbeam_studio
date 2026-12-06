@@ -1119,14 +1119,14 @@ def write_deck(design: Design, path: str, freqs: List[float],
 # ---------------------------------------------------------------------------
 
 
-NEC_WIN_DIR = "nec_win"  # folder next to this module that holds the bundled Windows nec2c.exe
+NEC_WIN_DIR = "nec_win"  # folder in the project root that holds the bundled Windows nec2c.exe
 
 
 def find_nec2c(explicit: str = "") -> str:
     """Locate the nec2c binary ('' when it cannot be found).
 
     Search order: the explicit path, the NEC2C environment variable, the
-    program folder (and, on Windows, its bundled nec_win folder) and the PATH.
+    source folder and the project root (and, on Windows, the bundled nec_win folder of the project root) and the PATH.
     """
     cands = []
     if explicit:
@@ -1135,9 +1135,11 @@ def find_nec2c(explicit: str = "") -> str:
     if env:
         cands.append(env)
     here = os.path.dirname(os.path.abspath(__file__))
-    cands += [os.path.join(here, "nec2c"), os.path.join(here, "nec2c.exe")]
+    root = os.path.dirname(here)
+    for d in (here, root):
+        cands += [os.path.join(d, "nec2c"), os.path.join(d, "nec2c.exe")]
     if os.name == "nt":
-        cands.append(os.path.join(here, NEC_WIN_DIR, "nec2c.exe"))
+        cands.append(os.path.join(root, NEC_WIN_DIR, "nec2c.exe"))
     for c in cands:
         if c and os.path.isfile(c) and os.access(c, os.X_OK):
             return c

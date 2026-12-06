@@ -65,7 +65,7 @@ On other systems install Python with Tk support from your package manager or pyt
 ```bash
 git clone <your repository URL> hexbeam
 cd hexbeam
-python3 hexbeam.py          # opens the GUI
+python3 hexbeam_studio.py          # opens the GUI
 ```
 
 ## Quick start
@@ -106,7 +106,7 @@ trade-offs (1.0 = neutral). Under the table you can add a **custom band** (name,
 | **Material and structure** | Element wire (copper bare, thin or thick PVC, CCS, stainless steel, aluminium; it sets the conductivity and the insulation shortening factor), wire diameter, reflector shape (**U** broadband or **W** classic), maximum radius of the lowest band (0 = automatic), spreader bow *c* (`z = c·r²`), geometry (**conformal**: wires follow the bowed spreaders; **flat**: one plane per band), minimum and maximum spacing between bands, feed gap, feed-zone segment length, final mesh scale, end allowance per wire end |
 | **Simulation environment** | Free space or real ground, ground class (poor, average, good, sea water), hub height above ground |
 | **Optimisation targets** | F/B target, target VSWR, reference impedance, search quality (*fast*, *normal*, *thorough*), faster ground model in stage B, warm start from the current dimensions, CPU workers (0 = all cores) |
-| **nec2c engine** | Path of the `nec2c` executable (empty = automatic: the `NEC2C` environment variable, the program folder, `nec_win/` on Windows, then the `PATH`) |
+| **nec2c engine** | Path of the `nec2c` executable (empty = automatic: the `NEC2C` environment variable, the program folder (`src/` or the project root), `nec_win/` on Windows, then the `PATH`) |
 | **Commercial lengths** | Spreaders, centre post, wire rolls and cord rolls available in your market; whether the spreaders can be cut to size |
 
 The three buttons at the bottom are **Compute starting dimensions** (scaled template), **Load project** and
@@ -217,16 +217,16 @@ stock lists and cut allowances may be changed freely). Only one export runs at a
 
 ```bash
 # optimise five bands over real ground, hub at 10 m
-python3 hexbeam.py --cli --bands 20m,17m,15m,12m,10m --out result --quality normal --ground real --height 10
+python3 hexbeam_studio.py --cli --bands 20m,17m,15m,12m,10m --out result --quality normal --ground real --height 10
 
 # re-simulate a saved project without optimising
-python3 hexbeam.py --cli --load result/hexbeam_project.json --simulate-only --out result
+python3 hexbeam_studio.py --cli --load result/hexbeam_project.json --simulate-only --out result
 
 # continue optimising from a saved project
-python3 hexbeam.py --cli --load result/hexbeam_project.json --warm --quality thorough --out result
+python3 hexbeam_studio.py --cli --load result/hexbeam_project.json --warm --quality thorough --out result
 
 # custom band and Italian reports
-python3 hexbeam.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang it --out result
+python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang it --out result
 ```
 
 | Option | Meaning |
@@ -312,17 +312,18 @@ radius than a W one; W saves radius at the cost of F/B.
 
 | File | Purpose |
 | --- | --- |
-| `hexbeam.py` | Entry point (GUI and command line) |
-| `hexbeam_core.py` | Band database, 3-D conformal geometry, NEC-2 deck, nec2c runner and parser |
-| `hexbeam_opt.py` | Optimiser of the complete structure, sweeps, convergence check |
-| `hexbeam_build.py` | Cut list, supports, marks on the spreaders, purchase plan |
-| `hexbeam_pattern.py` | Smooth resampling of the radiation-pattern tables |
-| `hexbeam_plots.py` | Side view, VSWR / impedance, patterns, 3D surface |
-| `hexbeam_report.py` | Text, CSV and PDF exports |
-| `hexbeam_plans.py` | Construction drawings: the A4 sheets with the calculated dimensions |
-| `hexbeam_run.py` | Quality presets, `optimise()` and `export_all()` shared by CLI and GUI |
-| `hexbeam_gui.py` | CustomTkinter front end |
-| `i18n/` | One module per language (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
+| `hexbeam_studio.py` | Entry point in the project root: starts the GUI or the command line |
+| `src/hexbeam.py` | Command-line parser and entry function |
+| `src/hexbeam_core.py` | Band database, 3-D conformal geometry, NEC-2 deck, nec2c runner and parser |
+| `src/hexbeam_opt.py` | Optimiser of the complete structure, sweeps, convergence check |
+| `src/hexbeam_build.py` | Cut list, supports, marks on the spreaders, purchase plan |
+| `src/hexbeam_pattern.py` | Smooth resampling of the radiation-pattern tables |
+| `src/hexbeam_plots.py` | Side view, VSWR / impedance, patterns, 3D surface |
+| `src/hexbeam_report.py` | Text, CSV and PDF exports |
+| `src/hexbeam_plans.py` | Construction drawings: the A4 sheets with the calculated dimensions |
+| `src/hexbeam_run.py` | Quality presets, `optimise()` and `export_all()` shared by CLI and GUI |
+| `src/hexbeam_gui.py` | CustomTkinter front end |
+| `src/i18n/` | One module per language (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
 | `nec_win/` | `nec2c.exe` for Windows, found automatically on that system |
 | `tests/` | Unit tests |
 | `tools/make_screenshots.py` | Regenerates the screenshots of this documentation |
@@ -338,7 +339,7 @@ Tests that need `nec2c` are skipped when it is not installed.
 
 ## Languages
 
-Each language is an independent file `i18n/lang_<code>.py` with `STRINGS` (interface and report texts) and `HELP` (tooltips,
+Each language is an independent file `src/i18n/lang_<code>.py` with `STRINGS` (interface and report texts) and `HELP` (tooltips,
 at most 1024 characters each). To add a language, copy `lang_en.py` as `lang_xx.py` and translate the values; it
 appears by itself in the language selector and in `--lang`. The tests check that every language has the same keys and
 the same format placeholders.

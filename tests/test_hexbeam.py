@@ -35,7 +35,8 @@ import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+SRC = os.path.join(ROOT, "src")
+sys.path.insert(0, SRC)
 
 import i18n  # noqa: E402
 from hexbeam_build import cutlist_rows, make_build, plan_rolls  # noqa: E402
@@ -608,7 +609,8 @@ class ModelChecksTests(unittest.TestCase):
                 fh.write("x")
             os.chmod(exe, 0o755)
             saved = (hc.__file__, hc.os.name, hc.os.environ.get("NEC2C"), hc.shutil.which)
-            hc.__file__ = os.path.join(tmp, "hexbeam_core.py")
+            os.mkdir(os.path.join(tmp, "src"))
+            hc.__file__ = os.path.join(tmp, "src", "hexbeam_core.py")
             hc.os.environ.pop("NEC2C", None)
             hc.shutil.which = lambda _name: None
             try:
@@ -1317,7 +1319,7 @@ class I18nTests(unittest.TestCase):
             self.assertEqual(set(m.HELP), set(ref.HELP), code)
 
     def test_every_gui_widget_has_a_help_text_in_every_language(self):
-        with open(os.path.join(ROOT, "hexbeam_gui.py"), encoding="utf-8") as fh:
+        with open(os.path.join(SRC, "hexbeam_gui.py"), encoding="utf-8") as fh:
             src = fh.read()
         keys = set(re.findall(r'(?:entry|menu)\("(\w+)"', src)) | set(re.findall(r'_help\(\w+, "(\w+)"\)', src))
         self.assertGreater(len(keys), 20)
@@ -1342,7 +1344,7 @@ class I18nTests(unittest.TestCase):
     def test_every_key_used_in_the_code_exists(self):
         ref = importlib_module("en")
         pat = re.compile(r"""(?:\btr\(\w+,\s*|\bL\(lang,\s*|\bT\(|\bself\.t\(|\b_t\(lang,\s*|\bself\._t\()\s*["']([\w.]+)["']\s*[,)]""")
-        for f in glob.glob(os.path.join(ROOT, "*.py")):
+        for f in glob.glob(os.path.join(SRC, "*.py")):
             with open(f, encoding="utf-8") as fh:
                 for k in pat.findall(fh.read()):
                     self.assertIn(k, ref.STRINGS, (os.path.basename(f), k))

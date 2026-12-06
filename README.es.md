@@ -67,7 +67,7 @@ fuentes (su ruta se puede indicar en la interfaz o con `--nec2c RUTA` en la lín
 ```bash
 git clone <URL de su repositorio> hexbeam
 cd hexbeam
-python3 hexbeam.py          # abre la interfaz gráfica
+python3 hexbeam_studio.py          # abre la interfaz gráfica
 ```
 
 ## Inicio rápido
@@ -109,7 +109,7 @@ MHz inferior y superior, y `+`).
 | **Material y estructura** | Alambre del elemento (cobre desnudo, PVC fino o grueso, CCS, acero inoxidable, aluminio; fija la conductividad y el factor de acortamiento por aislación), diámetro del alambre, forma del reflector (**U** banda ancha o **W** clásica), radio máximo de la banda más baja (0 = automático), arco del spreader *c* (`z = c·r²`), geometría (**conforme**: los alambres siguen los spreaders arqueados; **plana**: un plano por banda), separación mínima y máxima entre bandas, separación de alimentación, largo de segmento de la zona de alimentación, escala final de la malla, tolerancia de punta por extremo de alambre |
 | **Entorno de simulación** | Espacio libre o suelo real, tipo de suelo (pobre, medio, bueno, agua de mar), altura del plato sobre el suelo |
 | **Objetivos de optimización** | F/B objetivo, ROE objetivo, impedancia de referencia, calidad de la búsqueda (*fast*, *normal*, *thorough*), modelo de suelo más rápido en la etapa B, partir de las dimensiones actuales, núcleos de CPU (0 = todos) |
-| **Motor nec2c** | Ruta del ejecutable `nec2c` (vacío = automático: la variable de entorno `NEC2C`, la carpeta del programa, `nec_win/` en Windows y luego el `PATH`) |
+| **Motor nec2c** | Ruta del ejecutable `nec2c` (vacío = automático: la variable de entorno `NEC2C`, la carpeta del programa (`src/` o la raíz del proyecto), `nec_win/` en Windows y luego el `PATH`) |
 | **Largos comerciales** | Spreaders, poste central, rollos de alambre y de cuerda disponibles en su mercado; si los spreaders se pueden cortar a medida |
 
 Los tres botones del final son **Calcular dimensiones iniciales** (plantilla escalada), **Cargar proyecto** y
@@ -222,16 +222,16 @@ exportación a la vez.
 
 ```bash
 # optimizar cinco bandas sobre suelo real, plato a 10 m
-python3 hexbeam.py --cli --bands 20m,17m,15m,12m,10m --out resultado --quality normal --ground real --height 10
+python3 hexbeam_studio.py --cli --bands 20m,17m,15m,12m,10m --out resultado --quality normal --ground real --height 10
 
 # volver a simular un proyecto guardado sin optimizar
-python3 hexbeam.py --cli --load resultado/hexbeam_project.json --simulate-only --out resultado
+python3 hexbeam_studio.py --cli --load resultado/hexbeam_project.json --simulate-only --out resultado
 
 # seguir optimizando desde un proyecto guardado
-python3 hexbeam.py --cli --load resultado/hexbeam_project.json --warm --quality thorough --out resultado
+python3 hexbeam_studio.py --cli --load resultado/hexbeam_project.json --warm --quality thorough --out resultado
 
 # banda propia e informes en español
-python3 hexbeam.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang es --out resultado
+python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang es --out resultado
 ```
 
 | Opción | Significado |
@@ -322,17 +322,18 @@ reflector U da mayor radio de giro que el W; el W reduce el radio a costa del F/
 
 | Archivo | Función |
 | --- | --- |
-| `hexbeam.py` | Punto de entrada (GUI y línea de comandos) |
-| `hexbeam_core.py` | Base de bandas, geometría 3D conforme, deck NEC-2, ejecución y lectura de nec2c |
-| `hexbeam_opt.py` | Optimizador de la estructura completa, barridos, verificación de convergencia |
-| `hexbeam_build.py` | Lista de corte, soportes, marcas sobre los spreaders, plan de compra |
-| `hexbeam_pattern.py` | Remuestreo suave de las tablas del diagrama de radiación |
-| `hexbeam_plots.py` | Vista lateral, ROE / impedancia, patrones, superficie 3D |
-| `hexbeam_report.py` | Exportaciones de texto, CSV y PDF |
-| `hexbeam_plans.py` | Planos de construcción: las hojas A4 con las dimensiones calculadas |
-| `hexbeam_run.py` | Presets de calidad, `optimise()` y `export_all()` compartidos por la CLI y la GUI |
-| `hexbeam_gui.py` | Interfaz CustomTkinter |
-| `i18n/` | Un módulo por idioma (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
+| `hexbeam_studio.py` | Punto de entrada en la raíz del proyecto: inicia la GUI o la línea de comandos |
+| `src/hexbeam.py` | Parser de la línea de comandos y función de entrada |
+| `src/hexbeam_core.py` | Base de bandas, geometría 3D conforme, deck NEC-2, ejecución y lectura de nec2c |
+| `src/hexbeam_opt.py` | Optimizador de la estructura completa, barridos, verificación de convergencia |
+| `src/hexbeam_build.py` | Lista de corte, soportes, marcas sobre los spreaders, plan de compra |
+| `src/hexbeam_pattern.py` | Remuestreo suave de las tablas del diagrama de radiación |
+| `src/hexbeam_plots.py` | Vista lateral, ROE / impedancia, patrones, superficie 3D |
+| `src/hexbeam_report.py` | Exportaciones de texto, CSV y PDF |
+| `src/hexbeam_plans.py` | Planos de construcción: las hojas A4 con las dimensiones calculadas |
+| `src/hexbeam_run.py` | Presets de calidad, `optimise()` y `export_all()` compartidos por la CLI y la GUI |
+| `src/hexbeam_gui.py` | Interfaz CustomTkinter |
+| `src/i18n/` | Un módulo por idioma (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
 | `nec_win/` | `nec2c.exe` para Windows, que ese sistema encuentra automáticamente |
 | `tests/` | Pruebas unitarias |
 | `tools/make_screenshots.py` | Regenera las capturas de esta documentación |
@@ -348,7 +349,7 @@ Las pruebas que necesitan `nec2c` se omiten si no está instalado.
 
 ## Idiomas
 
-Cada idioma es un archivo independiente `i18n/lang_<código>.py` con `STRINGS` (textos de la interfaz y de los informes) y
+Cada idioma es un archivo independiente `src/i18n/lang_<código>.py` con `STRINGS` (textos de la interfaz y de los informes) y
 `HELP` (ayudas, de hasta 1024 caracteres cada una). Para añadir un idioma copie `lang_en.py` como `lang_xx.py` y traduzca los
 valores; aparece solo en el selector de idioma y en `--lang`. Las pruebas comprueban que todos los idiomas tengan las mismas
 claves y los mismos marcadores de formato.

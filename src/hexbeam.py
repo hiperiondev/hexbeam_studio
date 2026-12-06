@@ -19,16 +19,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-hexbeam.py - Hexbeam Studio: calculation, nec2c simulation, optimisation and
+hexbeam.py - command-line parser and entry function of Hexbeam Studio: calculation, nec2c simulation, optimisation and
 construction report for multiband hexagonal beams (G3TXQ style).
 
 Usage
 -----
-  python3 hexbeam.py                       # opens the GUI (CustomTkinter, light mode)
-  python3 hexbeam.py --cli --bands 20m,15m,10m --out result_dir
-  python3 hexbeam.py --cli --load project.json --out result_dir --simulate-only
+  python3 hexbeam_studio.py                # opens the GUI (CustomTkinter, light mode)
+  python3 hexbeam_studio.py --cli --bands 20m,15m,10m --out result_dir
+  python3 hexbeam_studio.py --cli --load project.json --out result_dir --simulate-only
 
-Files of the toolkit
+Files of the toolkit (all in src/; hexbeam_studio.py in the project root starts it)
 --------------------
   hexbeam_core.py    band database, 3-D conformal geometry, NEC-2 deck, nec2c runner/parser
   hexbeam_opt.py     optimiser of the complete multi-band structure (stages A/B/C, Pareto,
