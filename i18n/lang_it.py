@@ -426,6 +426,7 @@ STRINGS = {
     "ui.plan_de_compra": "Piano di acquisto",
     "ui.poste_central": "Palo centrale",
     "ui.primero_simule_u_optimice": "Simulare o ottimizzare prima.",
+    "ui.stale_results": "I dati di ingresso sono cambiati dopo l'ultima simulazione, quindi i risultati non li riguardano più. Simulare o ottimizzare di nuovo prima di esportare.",
     "ui.proyecto_no_valido": "Impossibile caricare il file di progetto.",
     "ui.punta_m": "punta (m)",
     "ui.radio_max_de_la_banda_mas_baja_m_0_auto": "Raggio max, banda più bassa (m, 0 = auto)",

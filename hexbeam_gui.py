@@ -32,6 +32,7 @@ import copy
 import json
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -50,7 +51,7 @@ from hexbeam_run import QUALITY, export_all, optimise  # noqa: E402
 from hexbeam_build import Build, make_build  # noqa: E402
 from hexbeam_core import (BAND_DB, GROUND_PRESETS, WIRE_PRESETS, Band, Design,  # noqa: E402
                           assign_heights, default_bands, find_nec2c, initial_params,
-                          validate_geometry, validate_settings)
+                          simulation_key, validate_geometry, validate_settings)
 from hexbeam_opt import EtaClock, OptResult, simulate_current  # noqa: E402
 from hexbeam_report import bandwidth_swr2, fig_side_view, fig_top_view, make_figures  # noqa: E402
 import i18n  # noqa: E402
@@ -222,6 +223,8 @@ class App(ctk.CTk):
         self.q: "queue.Queue" = queue.Queue()
         self.cancel_ev = threading.Event()
         self.worker: Optional[threading.Thread] = None
+        self.exporting = False         # an export thread is running
+        self.result_key = ""           # ``simulation_key`` of the design the result belongs to
         self.cur_fig = "top"
         self._quality = "normal"
         self._warm = False
@@ -997,6 +1000,8 @@ class App(ctk.CTk):
                     self.status.configure(text=self.t('ui.informe_generado'))
                 elif k == "export_log":
                     self._say(item[1], self.exp_log)
+                elif k == "export_end":
+                    self.exporting = False
         except queue.Empty:
             pass
         self.after(150, self._poll)
@@ -1004,6 +1009,7 @@ class App(ctk.CTk):
     def _finish(self, res: OptResult) -> None:
         self.design = res.design         # the worker's copy: optimised dimensions included
         self.result = res
+        self.result_key = simulation_key(self.design)
         if not res.elapsed:
             res.elapsed = time.time() - getattr(self, "_t_start", time.time())
         self._set_busy(False)
@@ -1028,13 +1034,19 @@ class App(ctk.CTk):
         if not self.result:
             messagebox.showinfo("Hexbeam", self.t('ui.primero_simule_u_optimice'))
             return
+        if self.exporting:
+            return
         self._read()
         if not self.read_ok:
+            return
+        if simulation_key(self.design) != self.result_key:
+            messagebox.showwarning("Hexbeam", self.t('ui.stale_results'))
             return
         out = self.out_dir.get()
         self.exp_log.delete("1.0", "end")
         d, r = copy.deepcopy((self.design, self.result))
         lang = self.lang
+        self.exporting = True
 
         def work():
             try:
@@ -1043,6 +1055,8 @@ class App(ctk.CTk):
                 self.q.put(("export_done", "\n".join(lines)))
             except Exception as e:  # noqa: BLE001
                 self.q.put(("export_log", "ERROR: %s" % e))
+            finally:
+                self.q.put(("export_end",))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -1131,6 +1145,16 @@ class App(ctk.CTk):
         self._fill(self.tv_buy, buy)
         self._show_fig(self.cur_fig)
         self._draw3d()
+
+    def destroy(self) -> None:
+        """Stop a running job, give it a moment to finish its nec2c processes and remove the
+        folder of the temporary figures."""
+        self.cancel_ev.set()
+        w = self.worker
+        if w is not None and w.is_alive():
+            w.join(timeout=5.0)
+        shutil.rmtree(self.fig_dir, ignore_errors=True)
+        super().destroy()
 
 
 def launch() -> None:

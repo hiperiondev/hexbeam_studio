@@ -28,8 +28,10 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,7 +40,7 @@ sys.path.insert(0, ROOT)
 import i18n  # noqa: E402
 from hexbeam_build import cutlist_rows, make_build, plan_rolls  # noqa: E402
 from hexbeam import OPTIONS, apply_options, build_parser  # noqa: E402
-from hexbeam_core import (C0_MM, deck_head, deck_tail, NULL_PRINT_DB, BandEval, Design, assign_heights, build_wires, segment_distances, symmetry_ok, default_bands, evaluate_multi,  # noqa: E402
+from hexbeam_core import (C0_MM, deck_head, deck_tail, NULL_PRINT_DB, BandEval, Design, FreqResult, assign_heights, build_wires, segment_distances, simulation_key, symmetry_ok, default_bands, evaluate_multi,  # noqa: E402
                           feed_levels, find_nec2c, freq_list, initial_params, parse_output,
                           pattern_metrics, taper_lengths, validate_geometry,
                           validate_settings, vswr_from_z, write_deck, run_nec2c, nec_timeout)
@@ -1070,7 +1072,8 @@ class DeckSplitAndJobsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "x.nec")
             n = write_deck(d, path, freqs, [freqs[1]], comment="t", seg_scale=1.5)
-            text = open(path).read().splitlines()
+            with open(path) as fh:
+                text = fh.read().splitlines()
         head, n_head = deck_head(d, d.seg_freq(), 1.5, False, "t")
         self.assertEqual(n, n_head)
         self.assertEqual(text, head + deck_tail(d.settings, freqs, [freqs[1]]))
@@ -1487,6 +1490,79 @@ class FeedZoneConvergenceTests(unittest.TestCase):
                 self.assertTrue(os.path.getsize(files["pdf"]) > 10000)
 
 
+class Nec2cRunTests(unittest.TestCase):
+    @unittest.skipUnless(NEC, "nec2c not installed")
+    def test_a_faulty_deck_reports_the_nec2c_diagnostic(self):
+        deck_text = ("CM faulty\nCE\nGW 1 5 0 0 10 1 0 10 0.001\nGE 0\nEX 0 1 3 0 1.0 0.0\n"
+                     "FR 0 1 0 0 14.0 0\nXX\nEN\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            deck, out = os.path.join(tmp, "bad.nec"), os.path.join(tmp, "bad.out")
+            with open(deck, "w") as fh:
+                fh.write(deck_text)
+            ok, msg = run_nec2c(find_nec2c(""), deck, out, 30)
+        self.assertFalse(ok)
+        self.assertIn("rc=", msg)
+        self.assertIn("FAULTY DATA CARD", msg)
+
+    @unittest.skipUnless(NEC, "nec2c not installed")
+    def test_results_of_another_frequency_are_rejected(self):
+        import hexbeam_core
+        d = make_design(["20m"])
+        head, n_seg = deck_head(d, d.seg_freq(), 0.75, True)
+        freqs = [14.0, 14.2]
+        ok, msg, res = hexbeam_core._simulate_chunk(d.settings, find_nec2c(""), head, n_seg, freqs, [], True)
+        self.assertTrue(ok, msg)
+        self.assertEqual([round(r.freq, 3) for r in res], freqs)
+        saved = hexbeam_core.parse_output
+        hexbeam_core.parse_output = lambda text: [FreqResult(f, r.z) for f, r in zip(reversed(freqs), saved(text))]
+        try:
+            ok, msg, res = hexbeam_core._simulate_chunk(d.settings, find_nec2c(""), head, n_seg, freqs, [], True)
+        finally:
+            hexbeam_core.parse_output = saved
+        self.assertFalse(ok)
+        self.assertEqual(res, [])
+        self.assertIn("reported as", msg)
+
+
+class ProjectStateTests(unittest.TestCase):
+    def test_the_internal_ground_flag_is_never_stored_or_loaded(self):
+        d = make_design(["20m"], ground="real")
+        d.settings.ground_rc = True
+        self.assertNotIn("ground_rc", json.loads(d.to_json())["settings"])
+        raw = json.loads(d.to_json())
+        raw["settings"]["ground_rc"] = True
+        self.assertFalse(Design.from_json(json.dumps(raw)).settings.ground_rc)
+
+    def test_simulation_key_follows_what_a_simulation_depends_on(self):
+        d = make_design(["20m", "15m"], ground="real")
+        key = simulation_key(d)
+        for attr, value in (("swr_target", 1.3), ("fb_target_db", 20.0), ("lang", "es"), ("jobs", 3),
+                            ("end_allow_m", 0.1), ("stock_wire_roll_m", [10.0]), ("rmax_m", 3.0)):
+            setattr(d.settings, attr, value)
+        self.assertEqual(simulation_key(d), key)
+        for attr, value in (("hub_height_m", 12.0), ("ground_sigma", 0.01), ("wire_dia_mm", 3.0),
+                            ("feed_gap_m", 0.05), ("final_scale", 3.0), ("bow_c", 0.05)):
+            e = Design.from_json(d.to_json())
+            setattr(e.settings, attr, value)
+            self.assertNotEqual(simulation_key(e), key, attr)
+        free = Design.from_json(d.to_json())
+        free.settings.ground = "free"
+        free_key = simulation_key(free)
+        self.assertNotEqual(free_key, key)
+        free.settings.hub_height_m = 20.0           # the ground does not exist in free space
+        free.settings.ground_eps = 5.0
+        self.assertEqual(simulation_key(free), free_key)
+        e = Design.from_json(d.to_json())
+        e.params["20m"].ra += 0.01
+        self.assertNotEqual(simulation_key(e), key)
+        e = Design.from_json(d.to_json())
+        e.bands[0].f_hi += 0.01
+        self.assertNotEqual(simulation_key(e), key)
+        e = Design.from_json(d.to_json())
+        e.bands[1].active = False
+        self.assertNotEqual(simulation_key(e), key)
+
+
 @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a display (run under xvfb-run)")
 class GuiSmokeTests(unittest.TestCase):
     def test_language_switch_keeps_cancel_enabled_while_busy(self):
@@ -1566,6 +1642,55 @@ class GuiSmokeTests(unittest.TestCase):
         finally:
             hexbeam_gui.dense_pattern = saved
             app.destroy()
+
+    def test_export_refuses_results_of_changed_inputs_and_overlapping_exports(self):
+        try:
+            import hexbeam_gui
+        except ImportError:
+            self.skipTest("customtkinter missing")
+        import types
+        app = hexbeam_gui.App()
+        shown, started = [], []
+        saved = (hexbeam_gui.messagebox.showwarning, hexbeam_gui.export_all)
+        hexbeam_gui.messagebox.showwarning = lambda *a, **kw: shown.append(a)
+        hexbeam_gui.export_all = lambda *a, **kw: started.append(a) or {}
+        try:
+            app.update()
+            app._set_lang("en")
+            app._calc_initial()
+            app.result = types.SimpleNamespace(design=app.design)
+            app.result_key = hexbeam_gui.simulation_key(app.design)
+            app.sv["hub"].set("17.5")                          # the ground height changes after the simulation
+            app._export()
+            self.assertEqual(len(shown), 1)
+            self.assertEqual(started, [])
+            app.result_key = hexbeam_gui.simulation_key(app._read())
+            app.out_dir.set(tempfile.mkdtemp(prefix="hexbeam_test_"))
+            app._export()
+            self.assertTrue(app.exporting)
+            app._export()                                      # a second click while the first runs
+            for _ in range(100):
+                app.update()
+                if not app.exporting:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(len(started), 1)
+            self.assertFalse(app.exporting)
+        finally:
+            hexbeam_gui.messagebox.showwarning, hexbeam_gui.export_all = saved
+            shutil.rmtree(app.out_dir.get(), ignore_errors=True)
+            app.destroy()
+
+    def test_closing_the_window_removes_the_temporary_figures(self):
+        try:
+            import hexbeam_gui
+        except ImportError:
+            self.skipTest("customtkinter missing")
+        app = hexbeam_gui.App()
+        fig_dir = app.fig_dir
+        self.assertTrue(os.path.isdir(fig_dir))
+        app.destroy()
+        self.assertFalse(os.path.exists(fig_dir))
 
 
 if __name__ == "__main__":

@@ -179,6 +179,10 @@ Side** buttons for preset views. **Left drag** rotates, **middle drag** moves, *
 Choose the output folder (it is created if needed) and press **Generate report**. The log lists every file written;
 **Open folder** opens it in your file manager. See [Output files](#output-files).
 
+The report always belongs to the simulation it came from: if the bands, dimensions, ground, wire or segmentation settings
+were changed after the last simulation or optimisation, the export is refused until the simulation is run again (targets,
+stock lists and cut allowances may be changed freely). Only one export runs at a time.
+
 ## Command line
 
 ```bash

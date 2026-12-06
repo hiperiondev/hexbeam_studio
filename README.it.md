@@ -186,6 +186,11 @@ Fronte / Lato** per le viste predefinite. Il **trascinamento sinistro** ruota, q
 Scegliere la cartella di uscita (viene creata se necessario) e premere **Genera rapporto**. Il registro elenca ogni file
 scritto; **Apri cartella** la apre nel gestore di file. Vedere [File di uscita](#file-di-uscita).
 
+Il rapporto appartiene sempre alla simulazione da cui deriva: se dopo l'ultima simulazione o ottimizzazione sono state
+cambiate le bande, le dimensioni, il terreno, il filo o la segmentazione, l'esportazione viene rifiutata finché non si
+simula di nuovo (obiettivi, liste di stock e margini di taglio si possono cambiare liberamente). Si esegue una sola
+esportazione alla volta.
+
 ## Riga di comando
 
 ```bash

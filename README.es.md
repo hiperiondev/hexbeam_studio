@@ -184,6 +184,11 @@ rueda** acercan o alejan.
 Elija la carpeta de salida (se crea si no existe) y pulse **Generar informe**. El registro lista cada archivo escrito;
 **Abrir carpeta** la abre en el administrador de archivos. Ver [Archivos de salida](#archivos-de-salida).
 
+El informe siempre corresponde a la simulación de la que proviene: si después de la última simulación u optimización se
+cambiaron las bandas, las dimensiones, el suelo, el alambre o la segmentación, la exportación se rechaza hasta simular de
+nuevo (los objetivos, las listas de stock y los márgenes de corte pueden cambiarse libremente). Solo se ejecuta una
+exportación a la vez.
+
 ## Línea de comandos
 
 ```bash

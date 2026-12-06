@@ -260,11 +260,13 @@ class Design:
         return max(x.f_hi for x in b) if b else 0.0
 
     def to_json(self) -> str:
+        settings = asdict(self.settings)
+        settings.pop("ground_rc", None)          # internal flag of the optimiser, never part of a project
         data = {
             "version": JSON_VERSION,
             "bands": [asdict(b) for b in self.bands],
             "params": {k: asdict(v) for k, v in self.params.items()},
-            "settings": asdict(self.settings),
+            "settings": settings,
         }
         return json.dumps(data, indent=2)
 
@@ -342,11 +344,37 @@ class Design:
                 des.params[k] = BandParams(**kp)
         st = Settings()
         for k, v in typed(Settings, d.get("settings", {})).items():
+            if k == "ground_rc":          # set only by the optimiser on its private copy of the settings
+                continue
             if k in choices and v not in choices[k]:
                 raise ValueError("project field %r must be one of %s" % (k, ", ".join(choices[k])))
             setattr(st, k, v)
         des.settings = st
         return des
+
+
+# Settings that shape the simulated structure, the ground, the wire, the segmentation or the
+# frequency grid of a simulation.  The others (targets, stock lists, cut allowances, job
+# count, language) only change how results are judged or presented.
+SIMULATION_SETTINGS = (
+    "wire_dia_mm", "sigma", "ground", "ground_eps", "ground_sigma", "hub_height_m", "bow_c",
+    "refl_shape", "feed_gap_m", "geometry_mode", "stack_pitch_m", "min_z_step_m", "feed_zone_h_m",
+    "hub_offset_m", "z0", "seg_per_lambda", "final_scale", "n_freq_final", "pattern_step_deg")
+GROUND_SETTINGS = ("ground_eps", "ground_sigma", "hub_height_m")    # of no consequence in free space
+
+
+def simulation_key(design: Design) -> str:
+    """Text that changes whenever a result simulated from ``design`` would change: the
+    limits of the active bands, their dimensions and the settings of ``SIMULATION_SETTINGS``.
+    Two designs with the same key give the same simulation results."""
+    st = asdict(design.settings)
+    return json.dumps({
+        "bands": [(b.name, b.f_lo, b.f_hi) for b in design.active_bands()],
+        "params": {b.name: asdict(design.params[b.name])
+                   for b in design.active_bands() if b.name in design.params},
+        "settings": {k: st[k] for k in SIMULATION_SETTINGS
+                     if st["ground"] == "real" or k not in GROUND_SETTINGS},
+    }, sort_keys=True)
 
 
 def default_bands(names: List[str]) -> List[Band]:
@@ -1127,8 +1155,25 @@ def find_nec2c(explicit: str = "") -> str:
 _NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
 
+def _nec_diagnostic(out: str, stderr: str) -> str:
+    """Reason of a failed nec2c run.  nec2c writes its complaint (a faulty data card, a
+    geometry error) as the last line of the output file, so that line is preferred; the
+    tail of the standard error is the fallback."""
+    try:
+        with open(out, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - 4096))
+            lines = [ln.strip() for ln in fh.read().decode("utf-8", "replace").splitlines() if ln.strip()]
+        if lines:
+            return lines[-1][:120]
+    except OSError:
+        pass
+    return (stderr or "").strip()[-120:]
+
+
 def run_nec2c(binary: str, deck: str, out: str, timeout: int = 120) -> Tuple[bool, str]:
-    """Run nec2c on a deck.  Returns (ok, message)."""
+    """Run nec2c on a deck.  Returns (ok, message); the message of a failed run holds the
+    return code and nec2c's own diagnostic."""
     try:
         r = subprocess.run([binary, "-i", deck, "-o", out], capture_output=True,
                            text=True, timeout=timeout, check=False,
@@ -1138,7 +1183,7 @@ def run_nec2c(binary: str, deck: str, out: str, timeout: int = 120) -> Tuple[boo
     except OSError as e:
         return False, str(e)
     if r.returncode != 0 or not os.path.isfile(out) or os.path.getsize(out) == 0:
-        return False, "nec2c failed (rc=%s) %s" % (r.returncode, (r.stderr or "")[-120:])
+        return False, "nec2c failed (rc=%s) %s" % (r.returncode, _nec_diagnostic(out, r.stderr))
     return True, ""
 
 
@@ -1370,6 +1415,7 @@ NEC_SECONDS_PER_SEG3 = 1e-9   # nec2c time of one frequency is about this times 
 NO_SYMMETRY_COST = 3.0        # cost factor of a structure simulated without the mirror card
 SOMMERFELD_SECONDS = 0.03     # fixed extra time (s) per frequency of the Sommerfeld ground integrals (GN 2)
 MIN_RUN_S = 0.1               # least work worth one nec2c process (its start-up costs a few ms)
+FREQ_ECHO_TOL = 1e-4          # nec2c prints the frequency with 5 significant digits (<= 5e-5 relative)
 
 
 def freq_cost(n_seg: int, symmetric: bool = True, ground_s: float = 0.0) -> float:
@@ -1401,6 +1447,9 @@ def _simulate_chunk(st: Settings, nec: str, head: List[str], n_seg: int, freqs: 
             res = parse_output(fh.read())
     if len(res) != len(freqs):
         return False, "parse: %d of %d frequencies" % (len(res), len(freqs)), []
+    for f, r in zip(freqs, res):          # every block must belong to the frequency asked for
+        if abs(r.freq - f) > FREQ_ECHO_TOL * f + 1e-5:
+            return False, "parse: %.5f MHz reported as %.5f MHz" % (f, r.freq), []
     return True, "", res
 
 
