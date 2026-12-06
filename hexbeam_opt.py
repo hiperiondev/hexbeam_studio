@@ -907,7 +907,8 @@ def convergence_check(design: Design, result: OptResult, jobs: int = 2,
     mismatched antenna).  ``ref`` holds the final sweep of the structure at the first
     scale: the band's results at the checked frequencies are taken from it when it
     holds them, and only the finer scales are simulated.  The progress bar covers
-    ``span`` and advances with every finished nec2c run."""
+    ``span`` and advances with every finished nec2c run.  With a single scale there
+    is no finer mesh to compare with and every band passes with zero differences."""
     bands = design.active_bands()
     z0 = design.settings.z0
     scales = scales or tuple(design.settings.final_scale * k for k in CONV_FACTORS)
@@ -942,8 +943,9 @@ def convergence_check(design: Design, result: OptResult, jobs: int = 2,
             continue
         mid = len(evs[0].z) // 2
         zr = evs[0].z[mid]
-        dz = max(abs(e.z[mid] - zr) for e in evs[1:]) / max(abs(zr), z0) * 100.0
-        dv = max(abs(e.swr[i] - evs[0].swr[i]) for e in evs[1:] for i in range(len(e.swr)))
+        dz = max((abs(e.z[mid] - zr) for e in evs[1:]), default=0.0) / max(abs(zr), z0) * 100.0
+        dv = max((abs(e.swr[i] - evs[0].swr[i]) for e in evs[1:] for i in range(len(e.swr))),
+                 default=0.0)
         dv_ok = all(abs(e.swr[i] - evs[0].swr[i]) < CONV_DV * max(1.0, evs[0].swr[i] / 1.5)
                     for e in evs[1:] for i in range(len(e.swr)))
         rows.append(ConvRow(b.name, zr, evs[-1].z[mid], dz, evs[0].swr[mid],

@@ -24,8 +24,9 @@ hexbeam_report.py - Plots, text/CSV exports and the PDF report.
 The PDF contains, in this order: overview, performance per band, complete
 dimensions (leg by leg), wire cut list, marks along the spreaders, every
 supporting element with the commercial lengths to buy, the construction
-drawings, VSWR / radiation plots, the Pareto fronts of the optimiser and the
-segmentation convergence check.
+drawings (one A4 sheet per page, drawn by hexbeam_plans), VSWR / radiation
+plots, the Pareto fronts of the optimiser and the segmentation convergence
+check.
 """
 
 from __future__ import annotations
@@ -47,9 +48,10 @@ from hexbeam_core import (BandEval, Design, SPREADER_ANGLES,  # noqa: E402
                           driver_halves, freq_list, reflector_path,
                           write_deck)
 from hexbeam_opt import OptResult, sweep_points  # noqa: E402
+from hexbeam_plans import make_plans, plan_index  # noqa: E402
 from i18n import tr  # noqa: E402
 from hexbeam_plots import (band_colors, fig_impedance, fig_pattern3d, fig_patterns,  # noqa: E402
-                           fig_side_view, fig_swr, plot_locked, safe_name)
+                           fig_side_view, fig_swr, plot_locked)
 
 def L(lang: str, key: str) -> str:
     return tr(lang, key)
@@ -118,53 +120,6 @@ def fig_top_view(design: Design, build: Build, path: str, lang: str = "es") -> s
 
 
 @plot_locked
-def fig_band_detail(design: Design, bb, path: str, lang: str = "es") -> str:
-    """Drawing of one band with every leg length annotated."""
-    st = design.settings
-    p = design.params[bb.name]
-    fig, ax = plt.subplots(figsize=(6.2, 5.0))
-    plus, minus = driver_halves(p, st)
-    rp = reflector_path(p, st)
-    for half, sg in ((plus, 1), (minus, -1)):
-        uv = [_uv(*q) for q in half]
-        ax.plot([q[0] for q in uv], [q[1] for q in uv], color="#1f77b4", lw=2.2, marker="o", ms=3.5)
-        for i in range(len(half) - 1):
-            mx = 0.5 * (uv[i][0] + uv[i + 1][0])
-            my = 0.5 * (uv[i][1] + uv[i + 1][1])
-            ln = math.dist(half[i], half[i + 1])
-            ax.text(mx, my, "%.3f" % ln, fontsize=8, color="#1f77b4",
-                    bbox=dict(fc="white", ec="none", alpha=0.8, pad=0.5), ha="center")
-    uv = [_uv(*q) for q in rp]
-    ax.plot([q[0] for q in uv], [q[1] for q in uv], color="#d62728", lw=2.2, ls="--",
-            marker="s", ms=3.5)
-    for i in range(len(rp) - 1):
-        mx = 0.5 * (uv[i][0] + uv[i + 1][0])
-        my = 0.5 * (uv[i][1] + uv[i + 1][1])
-        ln = math.dist(rp[i], rp[i + 1])
-        ax.text(mx, my, "%.3f" % ln, fontsize=8, color="#d62728",
-                bbox=dict(fc="white", ec="none", alpha=0.8, pad=0.5), ha="center")
-    R = max(p.ra, p.yt_d, p.rr, p.yt_r) * 1.1
-    for a in SPREADER_ANGLES:
-        u, v = _uv(R * math.cos(math.radians(a)), R * math.sin(math.radians(a)))
-        ax.plot([0, u], [0, v], color="#aaaaaa", lw=1.5, zorder=0)
-    ax.set_aspect("equal")
-    ax.set_xlim(-R * 1.05, R * 1.05)
-    ax.set_ylim(-R * 1.05, R * 1.05)
-    ax.grid(alpha=0.25)
-    ax.set_xlabel("m")
-    ax.set_ylabel("m")
-    ax.set_title("%s  %.3f-%.3f MHz   z=%.2f m   gap=%.3f m" % (bb.name, bb.f_lo, bb.f_hi, bb.z, bb.gap),
-                 fontsize=10)
-    ax.plot([], [], color="#1f77b4", lw=2, label=L(lang, 'rep.excitado_cada_mitad'))
-    ax.plot([], [], color="#d62728", lw=2, ls="--", label=L(lang, 'rep.reflector'))
-    ax.legend(fontsize=8, loc="lower right")
-    fig.tight_layout()
-    fig.savefig(path, dpi=140)
-    plt.close(fig)
-    return path
-
-
-@plot_locked
 def fig_pareto(design: Design, result: OptResult, path: str, lang: str = "es") -> str:
     bands = [b for b in design.active_bands() if result.history.get(b.name)]
     if not bands:
@@ -203,17 +158,18 @@ def fig_pareto(design: Design, result: OptResult, path: str, lang: str = "es") -
 
 
 def make_figures(design: Design, result: Optional[OptResult], build: Build, outdir: str,
-                 lang: str = "es", full: bool = True) -> Dict[str, str]:
+                 lang: str = "es", full: bool = True, plans: bool = True) -> Dict[str, str]:
     """Write the PNG figures and return them by key.  With ``full`` false (or without a
-    result) only the geometry figures (top, side, one per band) are drawn."""
+    result) only the geometry figures (top, side) are drawn.  With ``plans`` true the
+    construction sheets are drawn as well (keys ``plan_01``, ``plan_02``, ...)."""
     os.makedirs(outdir, exist_ok=True)
     f: Dict[str, str] = {}
     f["top"] = fig_top_view(design, build, os.path.join(outdir, "hexbeam_top.png"), lang)
     f["side"] = fig_side_view(design, build, os.path.join(outdir, "hexbeam_side.png"), lang)
+    if plans:
+        for key, path, _title in make_plans(design, build, outdir, lang):
+            f[key] = path
     if not full or result is None:
-        for bb in build.bands:
-            f["band_" + bb.name] = fig_band_detail(design, bb, os.path.join(
-                outdir, "hexbeam_band_%s.png" % safe_name(bb.name)), lang)
         return f
     f["swr"] = fig_swr(design, result, os.path.join(outdir, "hexbeam_swr.png"), lang)
     f["imp"] = fig_impedance(design, result, os.path.join(outdir, "hexbeam_impedance.png"))
@@ -234,9 +190,6 @@ def make_figures(design: Design, result: Optional[OptResult], build: Build, outd
     par = fig_pareto(design, result, os.path.join(outdir, "hexbeam_pareto.png"), lang)
     if par:
         f["pareto"] = par
-    for bb in build.bands:
-        f["band_" + bb.name] = fig_band_detail(
-            design, bb, os.path.join(outdir, "hexbeam_band_%s.png" % safe_name(bb.name)), lang)
     return f
 
 
@@ -630,17 +583,25 @@ def write_pdf(design: Design, result: OptResult, build: Build, figs: Dict[str, s
     S.append(Spacer(1, 6))
     S.append(img(figs["side"], 160))
 
-    # ---- per band drawings ----------------------------------------------------------------
-    S.append(PageBreak())
-    S.append(P(L(lang, 'rep.6_planos_por_banda_cotas_en_metros'), h1))
-    pair: list = []
-    for bb in build.bands:
-        pair.append(img(figs["band_" + bb.name], 86))
-        if len(pair) == 2:
-            S.append(Table([pair], colWidths=[90 * mm, 90 * mm]))
-            pair = []
-    if pair:
-        S.append(Table([pair + [""]], colWidths=[90 * mm, 90 * mm]))
+    # ---- construction drawings -----------------------------------------------------------------
+    sheets = [row for row in plan_index(build, lang) if row[0] in figs]
+    if sheets:
+        S.append(PageBreak())
+        S.append(P(L(lang, 'rep.6_construction_drawings'), h1))
+        S.append(P(L(lang, 'rep.plans_intro') % len(sheets)))
+        S.append(P(L(lang, 'rep.plans_conv_title'), h2))
+        for n in range(1, 7):
+            S.append(P("- " + L(lang, 'rep.plans_conv%d' % n), small))
+        S.append(Spacer(1, 6))
+        rows = [[L(lang, 'rep.plans_h_sheet'), L(lang, 'rep.plans_h_drawing'), L(lang, 'rep.plans_h_use')]]
+        for n, (_key, title, use) in enumerate(sheets, 1):
+            rows.append([str(n), title, use])
+        S.append(table(rows, [16 * mm, 60 * mm, 104 * mm]))
+        S.append(Spacer(1, 6))
+        S.append(P(L(lang, 'rep.plans_layout'), small))
+        for key, _title, _use in sheets:
+            S.append(PageBreak())
+            S.append(img(figs[key], 180, 266))
 
     # ---- plots -------------------------------------------------------------------------------
     S.append(PageBreak())

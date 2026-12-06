@@ -41,6 +41,10 @@ Autore: **Emiliano Gonzalez - LU3VEA** · Licenza: **GNU GPL v3** (vedere [LICEN
 - Dati di costruzione: lista di taglio (compresi i ponticelli del bus di alimentazione), segni su ogni spreader,
   cordini di sostegno, palo centrale, elenco della minuteria e un **piano di acquisto** che si adatta alle lunghezze
   commerciali con il minimo scarto.
+- **Disegni di costruzione**: un set di fogli A4 in scala (montaggio, sequenza di montaggio, mozzo, palo e bus di
+  alimentazione, tabella di marcatura, cordini, squadratura del telaio, un disegno dei fili per banda, dettagli) con le
+  dimensioni reali calcolate per il vostro progetto, mostrati nella scheda *Grafici*, salvati come file PNG e inclusi
+  nel rapporto PDF.
 - Interfaccia grafica (CustomTkinter, modo chiaro) e riga di comando completa che condividono lo stesso motore.
 - Interfaccia e rapporti in **inglese, spagnolo e italiano**; ogni elemento configurabile ha un aiuto (icona `?`).
 - Selettore di scala dell'interfaccia per monitor normali e ad alta densità (high-DPI).
@@ -161,13 +165,40 @@ Tre tabelle con tutto il necessario per costruire:
 
 ### 5. Grafici
 
-Sei pulsanti alternano le figure. Vengono salvate anche nel rapporto PDF.
+Sette pulsanti alternano le figure. Vengono salvate anche nel rapporto PDF.
 
 | | |
 | --- | --- |
 | ![Vista dall'alto](docs/images/it/07_plots_top.png) **Vista dall'alto** - tutte le bande sull'esagono. | ![Vista laterale](docs/images/it/08_plots_side.png) **Vista laterale** - proiezione ortogonale dell'antenna costruita (fili, spreader arcuati, cordini, palo). |
 | ![ROS](docs/images/it/09_plots_swr.png) **ROS** - scansione estesa attorno a ogni banda (scala log), un pannello per banda, segmento evidenziato e minimo indicato. | ![Impedenza](docs/images/it/10_plots_imp.png) **Impedenza** - resistenza (R) e reattanza (X) attorno a ogni banda, un pannello per banda. |
 | ![Diagrammi](docs/images/it/11_plots_pat.png) **Diagrammi** - tagli continui di azimut ed elevazione per banda (scorrere per le altre). | ![Pareto](docs/images/it/12_plots_pareto.png) **Pareto** - ogni geometria provata dall'ottimizzatore, un pannello per banda (F/B rispetto al ROS medio, colore = guadagno); i cerchi rossi sono non dominati e la stella è il progetto finale. |
+
+**Disegni** (settimo pulsante) - i disegni di costruzione. Vengono calcolati dal progetto corrente e non richiedono
+simulazione, quindi si disegnano su richiesta la prima volta che si apre la vista; il selettore dei fogli (`<`, elenco,
+`>`) scorre l'intero set. Ogni foglio è una pagina A4 con le dimensioni reali della vostra antenna (ogni vista è
+disegnata in scala reale); gli stessi fogli entrano nella sezione 6 del rapporto PDF e vengono esportati come
+`hexbeam_plan_NN.png`:
+
+| Foglio | Contenuto |
+| --- | --- |
+| 1 | Montaggio generale ed elenco dei pezzi |
+| 2 | Sequenza di montaggio in nove piccoli disegni |
+| 3 | Piastra del mozzo e sedi degli spreader |
+| 4 | Palo centrale e bus di alimentazione: morsetti, cablaggio del bus e choke |
+| 5 | Tabella di marcatura degli spreader: ogni segno e il suo raggio |
+| 6 | Cordini di sostegno e arco degli spreader |
+| 7 | Tracciato del telaio e verifiche di squadra (lati e diagonali dell'esagono) |
+| 8 ... | Un disegno dei fili per banda, dalla frequenza più bassa alla più alta: ogni tratto con la sua lunghezza di taglio e i punti sugli spreader |
+| ultimo | Dettagli (distanziatori di punta, distanze, estremità dei fili) ed elenco di taglio completo |
+
+| | | |
+| --- | --- | --- |
+| ![Foglio di montaggio](docs/images/it/16_plan_assembly.png) **Foglio 1** - montaggio generale ed elenco dei pezzi. | ![Tabella di marcatura](docs/images/it/17_plan_marks.png) **Foglio 5** - tabella di marcatura degli spreader. | ![Disegno dei fili](docs/images/it/18_plan_band.png) **Foglio 8** - disegno dei fili di una banda. |
+
+I segni si misurano dall'**estremità interna del tubo dello spreader**, che si inserisce nel mozzo; la tabella di
+marcatura indica dove cade l'asse del palo sul tubo. I fogli riportano anche il **raggio** di ogni segno (distanza
+orizzontale dall'asse del palo), che non dipende da quanto si inserisce il tubo ed è il valore da usare come verifica
+incrociata.
 
 ### 6. 3D
 
@@ -234,12 +265,13 @@ malformati vengono rifiutati con un messaggio.
 
 | File | Contenuto |
 | --- | --- |
-| `hexbeam_report.pdf` | Rapporto di progetto: panoramica, prestazioni per banda, dimensioni complete tratto per tratto, lista di taglio, segni sugli spreader, elementi di supporto e piano di acquisto, disegni per banda, impedenza e diagrammi, fronte di Pareto, verifica di convergenza, note di taratura |
+| `hexbeam_report.pdf` | Rapporto di progetto: panoramica, prestazioni per banda, dimensioni complete tratto per tratto, lista di taglio, segni sugli spreader, elementi di supporto e piano di acquisto, disegni di costruzione (un foglio A4 per pagina), impedenza e diagrammi, fronte di Pareto, verifica di convergenza, note di taratura |
 | `hexbeam_report.txt` | Versione testuale del rapporto |
 | `hexbeam_cutlist.csv` | Lista di taglio per fogli di calcolo |
 | `hexbeam_best.nec` | Deck NEC-2 dell'antenna finale (tutti i fili espliciti, stessa mesh del rapporto) |
 | `hexbeam_project.json` | Progetto (bande, impostazioni, dimensioni) da ricaricare nella GUI o con `--load` |
-| `hexbeam_*.png` | Le figure |
+| `hexbeam_plan_NN.png` | I fogli dei disegni di costruzione, un file per foglio (`NN` = numero del foglio) |
+| `hexbeam_*.png` | Le altre figure |
 
 ## Come funziona
 
@@ -303,6 +335,7 @@ del F/B.
 | `hexbeam_pattern.py` | Ricampionamento morbido delle tabelle del diagramma di radiazione |
 | `hexbeam_plots.py` | Vista laterale, ROS / impedenza, diagrammi, superficie 3D |
 | `hexbeam_report.py` | Esportazioni di testo, CSV e PDF |
+| `hexbeam_plans.py` | Disegni di costruzione: i fogli A4 con le dimensioni calcolate |
 | `hexbeam_run.py` | Preset di qualità, `optimise()` ed `export_all()` condivisi da CLI e GUI |
 | `hexbeam_gui.py` | Interfaccia CustomTkinter |
 | `i18n/` | Un modulo per lingua (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
@@ -332,7 +365,13 @@ chiavi e gli stessi segnaposto di formato.
 xvfb-run -a -s "-screen 0 1500x950x24" python3 tools/make_screenshots.py --out docs/images
 ```
 
-Lo script ottimizza un piccolo progetto per ogni lingua e salva ogni scheda in `docs/images/<lingua>/`.
+Lo script ottimizza un piccolo progetto per ogni lingua e salva ogni scheda in `docs/images/<lingua>/`, insieme a tre fogli di
+esempio dei disegni di costruzione (`16_plan_assembly`, `17_plan_marks`, `18_plan_band`). Per riscrivere solo i fogli di
+esempio, senza GUI, display né `nec2c`, dalle dimensioni iniziali del progetto:
+
+```bash
+python3 tools/make_screenshots.py --out docs/images --plans-only
+```
 
 ## Licenza
 

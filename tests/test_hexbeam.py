@@ -49,6 +49,7 @@ from hexbeam_opt import (SWEEP_SHARE, Optimizer, extension_freqs, simulate_curre
                          bounds_for, find_bound_hits, pareto_front, score_eval, stack_reference,
                          share_jobs, suggest_rmax, sweep_points, variant, vec_of, vswr_penalty)
 from hexbeam_report import bandwidth_swr2  # noqa: E402
+import hexbeam_plans  # noqa: E402
 
 NEC = bool(find_nec2c(""))
 ALL = ["20m", "17m", "15m", "12m", "10m"]
@@ -892,6 +893,25 @@ class ModelChecksTests(unittest.TestCase):
         self.assertEqual([c.band for c in res.conv], ["20m", "15m"])
         self.assertTrue(all(c.ok for c in res.conv))
 
+    def test_convergence_with_a_single_scale_has_nothing_to_compare(self):
+        import hexbeam_opt as ho
+        d = make_design(["20m", "15m"])
+        d.settings.lang = "en"
+
+        def fake_eval(design, plan, patt, scale=1.0, **kw):
+            return {n: BandEval(n, list(fl), [50 + 0j] * len(fl), [1.1] * len(fl))
+                    for n, fl in plan.items()}
+
+        saved = ho.evaluate_multi
+        ho.evaluate_multi = fake_eval
+        try:
+            res = ho.OptResult(d)
+            ho.convergence_check(d, res, 2, scales=(d.settings.final_scale,))
+        finally:
+            ho.evaluate_multi = saved
+        self.assertEqual([c.band for c in res.conv], ["20m", "15m"])
+        self.assertTrue(all(c.ok and c.dz_pct == 0.0 and c.dv_max == 0.0 for c in res.conv))
+
 
 class EtaAndViewTests(unittest.TestCase):
     def test_eta_clock_estimates_the_remaining_time_from_the_progress(self):
@@ -1326,6 +1346,185 @@ class I18nTests(unittest.TestCase):
             with open(f, encoding="utf-8") as fh:
                 for k in pat.findall(fh.read()):
                     self.assertIn(k, ref.STRINGS, (os.path.basename(f), k))
+
+
+class PlansTests(unittest.TestCase):
+    """Construction drawings: sheet set, numbers taken from the build, text inside the frame, report section."""
+
+    _cache = {}
+
+    @classmethod
+    def drawn(cls, design, lang="en", dpi=40):
+        """Draw the sheets into a temporary folder.  Returns (build, sheets, sizes, texts, problems): texts maps
+        the file name of every sheet to the set of strings drawn on it and problems lists the strings that
+        leave the sheet frame.  Results are kept, since several tests look at the same design."""
+        key = (design.to_json(), lang)
+        if key not in cls._cache:
+            cls._cache[key] = cls._draw(design, lang, dpi)
+        return cls._cache[key]
+
+    @staticmethod
+    def _draw(design, lang, dpi):
+        import matplotlib.text
+        build = make_build(design, lang)
+        texts, problems = {}, []
+        orig_save, orig_dpi = hexbeam_plans.Sheet.save, hexbeam_plans.DPI
+
+        def save(sheet, path):
+            fig = sheet.fig
+            fig.set_dpi(dpi)
+            fig.canvas.draw()
+            renderer = fig.canvas.get_renderer()
+            lo = hexbeam_plans.EDGE * fig.dpi
+            hi_x = (hexbeam_plans.SW - hexbeam_plans.EDGE) * fig.dpi
+            hi_y = (hexbeam_plans.SH - hexbeam_plans.EDGE) * fig.dpi
+            found = set()
+            for t in fig.findobj(matplotlib.text.Text):
+                s = t.get_text()
+                if not s.strip() or not t.get_visible():
+                    continue
+                found.add(s)
+                bb = t.get_window_extent(renderer)
+                if bb.x0 < lo - 1 or bb.x1 > hi_x + 1 or bb.y0 < lo - 1 or bb.y1 > hi_y + 1:
+                    problems.append((lang, os.path.basename(path), s[:40]))
+            texts[os.path.basename(path)] = found
+            return orig_save(sheet, path)
+
+        hexbeam_plans.Sheet.save = save
+        hexbeam_plans.DPI = dpi
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                sheets = hexbeam_plans.make_plans(design, build, tmp, lang)
+                sizes = []
+                from PIL import Image
+                for _key, path, _title in sheets:
+                    self_exists = os.path.isfile(path)
+                    with Image.open(path) as im:
+                        sizes.append((self_exists, im.size))
+        finally:
+            hexbeam_plans.Sheet.save = orig_save
+            hexbeam_plans.DPI = orig_dpi
+        return build, sheets, sizes, texts, problems
+
+    def test_one_sheet_per_band_plus_eight(self):
+        for names, shape, mode in ((ALL, "U", "conformal"), (["40m", "20m", "15m"], "W", "flat"), (["20m"], "U", "conformal")):
+            d = make_design(names, shape, mode)
+            build, sheets, sizes, _texts, _problems = self.drawn(d)
+            self.assertEqual(len(sheets), 8 + len(names), (names, shape, mode))
+            self.assertEqual(len(sheets), hexbeam_plans.plan_sheet_count(build))
+            self.assertEqual([s[0] for s in sheets], ["plan_%02d" % (k + 1) for k in range(len(sheets))])
+            for exists, (w, h) in sizes:
+                self.assertTrue(exists)
+                self.assertAlmostEqual(w / h, hexbeam_plans.SW / hexbeam_plans.SH, places=2)
+
+    def test_no_band_no_sheet(self):
+        from hexbeam_build import Build
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(hexbeam_plans.make_plans(make_design(), Build(), tmp), [])
+            self.assertEqual(os.listdir(tmp), [])
+        self.assertEqual(hexbeam_plans.plan_index(Build()), [])
+
+    def test_index_matches_the_drawn_sheets_in_every_language(self):
+        d = make_design(["20m"])
+        for lang in i18n.available():
+            build, sheets, _sizes, _texts, _problems = self.drawn(d, lang)
+            index = hexbeam_plans.plan_index(build, lang)
+            self.assertEqual([(k, t) for k, _p, t in sheets], [(k, t) for k, t, _u in index], lang)
+            for _k, title, use in index:
+                self.assertTrue(title.strip() and use.strip(), lang)
+                self.assertNotIn("plan.", title + use)
+
+    def test_sheets_carry_the_numbers_of_the_build(self):
+        mm = hexbeam_plans.mm
+
+        def has(texts, value):
+            """True when some text of the sheet holds ``value`` (in millimetres) as a whole number."""
+            return any(re.search(r"(?<![\d.])%s(?![\d.])" % re.escape(value), s) for s in texts)
+
+        d = make_design()
+        build, sheets, _sizes, texts, _problems = self.drawn(d)
+        by_key = {k: texts[os.path.basename(p)] for k, p, _t in sheets}
+        marks, details = by_key["plan_05"], by_key["plan_%02d" % len(sheets)]
+        self.assertTrue(has(details, "%.2f" % build.wire_total))
+        for k, bb in enumerate(build.bands):
+            band = by_key["plan_%02d" % (8 + k)]
+            for v in (bb.driver_half_cut, bb.refl_cut, bb.spacer_len + 0.06, bb.driver_half_nec, bb.refl_nec):
+                self.assertTrue(has(band, mm(v)), (bb.name, v))
+            for leg in list(bb.driver_legs) + list(bb.refl_legs):
+                self.assertTrue(has(band, mm(leg)), (bb.name, leg))
+            for v in (bb.marks_front, bb.marks_side_d, bb.marks_side_r, bb.marks_rear, bb.ra, bb.rr):
+                self.assertTrue(has(marks, mm(v)), (bb.name, v))
+            self.assertTrue(has(details, mm(bb.driver_half_cut)), bb.name)
+            self.assertTrue(has(details, mm(bb.refl_cut)), bb.name)
+        ctx = hexbeam_plans.Ctx(d, build, "en", {}, len(sheets), 8)
+        self.assertTrue(has(marks, mm(build.spreader_len)))
+        self.assertTrue(has(by_key["plan_06"], mm(ctx.cord_len)))
+        self.assertTrue(has(by_key["plan_07"], mm(ctx.perimeter_len)))
+        self.assertTrue(has(by_key["plan_01"], mm(build.post_len)))
+
+    def test_text_stays_inside_the_frame_in_every_language(self):
+        for lang in i18n.available():
+            for names, shape, mode in ((ALL, "U", "conformal"), (["40m", "20m", "15m"], "W", "flat")):
+                if mode == "flat" and lang != "en":
+                    continue
+                *_rest, problems = self.drawn(make_design(names, shape, mode), lang)
+                self.assertEqual(problems, [], (lang, names, shape, mode))
+
+    def test_sheet_texts_exist_in_every_language(self):
+        keys = ["plan.s%d_title" % k for k in range(1, 9)] + ["plan.sb_title", "plan.fig_none"]
+        keys += ["plan.use_" + n for n in ("assembly", "sequence", "hub", "post", "marks", "cords", "frame", "band",
+                                           "details")]
+        keys += ["rep.plans_conv%d" % k for k in range(1, 7)]
+        for lang in i18n.available():
+            for k in keys:
+                if k == "plan.fig_none":
+                    continue
+                self.assertNotEqual(i18n.tr(lang, k), k, (lang, k))
+
+    def test_flat_and_conformal_stand_offs_on_the_marks_sheet(self):
+        smm = hexbeam_plans.smm
+        for mode in ("conformal", "flat"):
+            d = make_design(["40m", "20m", "15m"], "W", mode)
+            build, sheets, _sizes, texts, _problems = self.drawn(d)
+            marks = texts[os.path.basename(sheets[4][1])]
+            for bb in build.bands:
+                for v in (bb.drop_front, bb.drop_side_d, bb.drop_side_r, bb.drop_rear):
+                    self.assertIn(smm(v), marks, (mode, bb.name, v))
+
+    def test_report_has_a_page_per_sheet(self):
+        try:
+            import reportlab  # noqa: F401
+        except ImportError:
+            self.skipTest("reportlab not installed")
+        from hexbeam_opt import OptResult
+        from hexbeam_report import make_figures, write_pdf
+        d = make_design(["20m", "15m", "10m"])
+        res = OptResult(d)
+        for b in d.active_bands():
+            fl = freq_list(b.f_lo, b.f_hi, 5)
+            pat = [(float(t), float(f), 6.0 * math.cos(math.radians(t)) - 8.0)
+                   for t in range(0, 91, 15) for f in range(0, 360, 15)]
+            res.evals[b.name] = BandEval(b.name, fl, [50 + 0j] * len(fl), [1.2] * len(fl), gain_dbi=7.0, fb_db=10.0,
+                                         takeoff_deg=20.0, pattern=pat, ext_freqs=fl, ext_swr=[1.3] * len(fl),
+                                         ext_z=[50 + 0j] * len(fl))
+        build = make_build(d, "en")
+
+        def pages(path):
+            with open(path, "rb") as fh:
+                return len(re.findall(rb"/Type\s*/Page[^s]", fh.read()))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            figs = make_figures(d, res, build, tmp, "en")
+            self.assertEqual(sum(k.startswith("plan_") for k in figs), hexbeam_plans.plan_sheet_count(build))
+            self.assertFalse(any(k.startswith("band_") for k in figs))
+            with_plans = os.path.join(tmp, "with.pdf")
+            self.assertTrue(write_pdf(d, res, build, figs, with_plans, "en"))
+            bare = {k: v for k, v in figs.items() if not k.startswith("plan_")}
+            without = os.path.join(tmp, "without.pdf")
+            self.assertTrue(write_pdf(d, res, build, bare, without, "en"))
+            # an index page plus one full page for each sheet
+            self.assertEqual(pages(with_plans) - pages(without), 1 + hexbeam_plans.plan_sheet_count(build))
+            self.assertEqual(len(make_figures(d, None, build, tmp, "en", plans=False)), 2)
 
 
 def importlib_module(code):

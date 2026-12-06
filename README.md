@@ -40,6 +40,9 @@ Author: **Emiliano Gonzalez - LU3VEA** · License: **GNU GPL v3** (see [LICENSE]
 - Convergence check of the segmentation: bands whose impedance still depends on the mesh are flagged.
 - Construction data: wire cut list (including feed-bus jumpers), marks along each spreader, support cords, centre post,
   hardware list and a **purchase plan** that fits your commercial lengths with the least waste.
+- **Construction drawings**: a set of scaled A4 sheets (assembly, build sequence, hub, post and feed bus, marking chart,
+  cords, frame squaring, one wire plan per band, details) with the real dimensions calculated for your design, shown
+  in the *Plots* tab, saved as PNG files and included in the PDF report.
 - Graphical interface (CustomTkinter, light mode) and a full command-line interface that share the same engine.
 - Interface and reports in **English, Spanish and Italian**; one tooltip (`?` icon) on every configurable element.
 - UI scale selector for normal and high-DPI monitors.
@@ -155,13 +158,40 @@ Three tables with everything needed to build it:
 
 ### 5. Plots
 
-Six buttons switch between the figures. They are also saved in the PDF report.
+Seven buttons switch between the figures. They are also saved in the PDF report.
 
 | | |
 | --- | --- |
 | ![Top view](docs/images/en/07_plots_top.png) **Top view** - all bands on the hexagon. | ![Side view](docs/images/en/08_plots_side.png) **Side view** - orthogonal projection of the built antenna (wires, bowed spreaders, cords, post). |
 | ![VSWR](docs/images/en/09_plots_swr.png) **VSWR** - extended sweep around each band (log scale), one panel per band, segment shaded, minimum marked. | ![Impedance](docs/images/en/10_plots_imp.png) **Impedance** - resistance (R) and reactance (X) around each band, one panel per band. |
 | ![Patterns](docs/images/en/11_plots_pat.png) **Patterns** - continuous azimuth and elevation cuts per band (scroll for the other bands). | ![Pareto](docs/images/en/12_plots_pareto.png) **Pareto** - every geometry tried by the optimiser, one panel per band (F/B against mean VSWR, colour = gain); red circles are non-dominated, the star is the final design. |
+
+**Plans** (seventh button) - the construction drawings. They are calculated from the current design and need no
+simulation, so they are drawn on demand the first time the view is opened; the sheet selector (`<`, list, `>`) steps
+through the set. Every sheet is an A4 page with the real dimensions of
+your antenna (each view is drawn to true scale), and the same sheets go into section 6 of the PDF report and are
+exported as `hexbeam_plan_NN.png`:
+
+| Sheet | Content |
+| --- | --- |
+| 1 | General assembly and parts key |
+| 2 | Build sequence in nine small drawings |
+| 3 | Hub plate and spreader seats |
+| 4 | Centre post and feed bus: feed terminals, bus wiring and choke |
+| 5 | Spreader marking chart: every mark along each spreader and its radius |
+| 6 | Support cords and spreader bow |
+| 7 | Frame layout and squaring checks (sides and diagonals of the hexagon) |
+| 8 ... | One wire plan per band, lowest frequency first: every leg with its cut length and the points on the spreaders |
+| last | Details (tip spacers, stand-offs, wire ends) and the complete cut list |
+
+| | | |
+| --- | --- | --- |
+| ![Assembly sheet](docs/images/en/16_plan_assembly.png) **Sheet 1** - assembly overview and parts key. | ![Marking chart](docs/images/en/17_plan_marks.png) **Sheet 5** - marking chart along the spreaders. | ![Wire plan](docs/images/en/18_plan_band.png) **Sheet 8** - wire plan of one band. |
+
+The marks are measured from the **inner end of the spreader tube**, which is inserted into the hub; the marking chart
+shows where the axis of the post falls on the tube. The sheets also give the **radius** of every mark (horizontal
+distance from the axis of the post), which does not depend on how deep the tubes are inserted, so it is the figure to
+use as a cross-check.
 
 ### 6. 3D
 
@@ -226,12 +256,13 @@ with a message.
 
 | File | Content |
 | --- | --- |
-| `hexbeam_report.pdf` | Design report: overview, performance per band, complete dimensions leg by leg, cut list, marks along the spreaders, supporting elements and purchase plan, per-band drawings, impedance and patterns, Pareto front, convergence check, tuning notes |
+| `hexbeam_report.pdf` | Design report: overview, performance per band, complete dimensions leg by leg, cut list, marks along the spreaders, supporting elements and purchase plan, construction drawings (one A4 sheet per page), impedance and patterns, Pareto front, convergence check, tuning notes |
 | `hexbeam_report.txt` | Text version of the report |
 | `hexbeam_cutlist.csv` | Cut list for spreadsheets |
 | `hexbeam_best.nec` | NEC-2 deck of the final antenna (all wires explicit, same mesh as the report) |
 | `hexbeam_project.json` | Project (bands, settings, dimensions) to reload in the GUI or with `--load` |
-| `hexbeam_*.png` | The figures |
+| `hexbeam_plan_NN.png` | The construction sheets, one file per sheet (`NN` = sheet number) |
+| `hexbeam_*.png` | The other figures |
 
 ## How it works
 
@@ -288,6 +319,7 @@ radius than a W one; W saves radius at the cost of F/B.
 | `hexbeam_pattern.py` | Smooth resampling of the radiation-pattern tables |
 | `hexbeam_plots.py` | Side view, VSWR / impedance, patterns, 3D surface |
 | `hexbeam_report.py` | Text, CSV and PDF exports |
+| `hexbeam_plans.py` | Construction drawings: the A4 sheets with the calculated dimensions |
 | `hexbeam_run.py` | Quality presets, `optimise()` and `export_all()` shared by CLI and GUI |
 | `hexbeam_gui.py` | CustomTkinter front end |
 | `i18n/` | One module per language (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
@@ -317,7 +349,13 @@ the same format placeholders.
 xvfb-run -a -s "-screen 0 1500x950x24" python3 tools/make_screenshots.py --out docs/images
 ```
 
-The script optimises a small design once per language and saves every tab to `docs/images/<lang>/`.
+The script optimises a small design once per language and saves every tab to `docs/images/<lang>/`, together with three sample
+construction sheets (`16_plan_assembly`, `17_plan_marks`, `18_plan_band`). To rewrite only the sample sheets, without GUI, display
+or `nec2c`, from the initial dimensions of the design:
+
+```bash
+python3 tools/make_screenshots.py --out docs/images --plans-only
+```
 
 ## License
 

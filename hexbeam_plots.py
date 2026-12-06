@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import functools
 import math
-import re
 import threading
 from typing import Dict, Optional
 
@@ -69,11 +68,6 @@ def plot_locked(fn):
         with _PLOT_LOCK:
             return fn(*args, **kw)
     return wrapper
-
-
-def safe_name(name: str) -> str:
-    """Band name usable inside a file name."""
-    return re.sub(r"[^\w.-]+", "_", name) or "band"
 
 
 def band_colors(design: Design) -> Dict[str, str]:

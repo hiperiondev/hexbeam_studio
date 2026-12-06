@@ -40,7 +40,7 @@ import threading
 import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import customtkinter as ctk
 from PIL import Image
@@ -53,6 +53,7 @@ from hexbeam_core import (BAND_DB, GROUND_PRESETS, WIRE_PRESETS, Band, Design,  
                           assign_heights, default_bands, find_nec2c, initial_params,
                           simulation_key, validate_geometry, validate_settings)
 from hexbeam_opt import EtaClock, OptResult, simulate_current  # noqa: E402
+from hexbeam_plans import make_plans  # noqa: E402
 from hexbeam_report import bandwidth_swr2, fig_side_view, fig_top_view, make_figures  # noqa: E402
 import i18n  # noqa: E402
 from hexbeam_pattern import dense_pattern  # noqa: E402
@@ -226,6 +227,9 @@ class App(ctk.CTk):
         self.exporting = False         # an export thread is running
         self.result_key = ""           # ``simulation_key`` of the design the result belongs to
         self.cur_fig = "top"
+        self.plan_sheets: List[Tuple[str, str, str]] = []   # (key, PNG path, title) of the drawn sheets
+        self.plan_sig: Optional[Tuple[str, str]] = None     # (design JSON, language) the sheets belong to
+        self.plan_cur = 0                                   # index of the sheet on display
         self._quality = "normal"
         self._warm = False
         self.out_path = os.path.join(os.path.expanduser("~"), "hexbeam_out")
@@ -305,7 +309,7 @@ class App(ctk.CTk):
         self.lang_menu.pack(side="right")
         ctk.CTkLabel(top, text=self.t('ui.idioma')).pack(side="right", padx=6)
 
-        self.tabs = ctk.CTkTabview(self)
+        self.tabs = ctk.CTkTabview(self, command=self._on_tab)
         self.tabs.pack(fill="both", expand=True, padx=10, pady=8)
         names = [self.t('ui.diseno'), self.t('ui.dimensiones'),
                  self.t('ui.simular_optimizar'),
@@ -336,7 +340,8 @@ class App(ctk.CTk):
         if self.result and self.build:
             self.build = make_build(self.design, self.lang)
             try:
-                self.figs = make_figures(self.design, self.result, self.build, self.fig_dir, self.lang)
+                self.figs = make_figures(self.design, self.result, self.build, self.fig_dir, self.lang,
+                                         plans=False)
             except Exception as e:  # noqa: BLE001
                 self.log_buf.append("figures: %s" % e)
         self._build_ui()
@@ -673,19 +678,82 @@ class App(ctk.CTk):
     def _tab_plots(self, p) -> None:
         bar = ctk.CTkFrame(p, fg_color="transparent")
         bar.pack(fill="x")
-        for key in FIG_TABS:
+        for key in FIG_TABS + ["plans"]:
             ctk.CTkButton(bar, text=self.t("fig." + key), width=110,
                           command=lambda k=key: self._show_fig(k)).pack(side="left", padx=3, pady=3)
+        # selector of the construction sheets, shown only on the Plans view
+        self.plan_bar = ctk.CTkFrame(p, fg_color="transparent")
+        ctk.CTkButton(self.plan_bar, text="<", width=34, command=lambda: self._plan_step(-1)).pack(
+            side="left", padx=(3, 0), pady=2)
+        self.plan_var = tk.StringVar()
+        self.plan_menu = ctk.CTkOptionMenu(self.plan_bar, values=[" "], variable=self.plan_var, width=380,
+                                           command=self._plan_pick)
+        self.plan_menu.pack(side="left", padx=3, pady=2)
+        ctk.CTkButton(self.plan_bar, text=">", width=34, command=lambda: self._plan_step(1)).pack(
+            side="left", padx=(0, 8), pady=2)
+        ctk.CTkLabel(self.plan_bar, text=self.t("ui.plans_hint"), text_color="#34495e", justify="left",
+                     anchor="w", wraplength=520).pack(side="left", padx=4)
         self.plot_scroll = ctk.CTkScrollableFrame(p, fg_color="transparent")
         self.plot_scroll.pack(fill="both", expand=True)
         self.plot_lbl = ctk.CTkLabel(self.plot_scroll, text="")
         self.plot_lbl.pack(fill="both", expand=True)
 
+    def _on_tab(self) -> None:
+        """A tab was selected: the Plans view is drawn when the Plots tab is opened."""
+        if self.cur_fig == "plans" and self._plots_visible():
+            self._show_fig("plans")
+
+    def _plots_visible(self) -> bool:
+        return self.tabs.get() == self.t('ui.graficos')
+
+    def _plan_path(self) -> Optional[str]:
+        """PNG of the selected construction sheet.  The sheets are drawn again only when the design
+        or the language changed since they were last drawn."""
+        if self.build is None:
+            return None
+        sig = (self.design.to_json(), self.lang)
+        if sig != self.plan_sig:
+            shown = self.status.cget("text")
+            self.status.configure(text=self.t("ui.plans_busy"))
+            self.update_idletasks()
+            try:
+                self.plan_sheets = make_plans(self.design, self.build, self.fig_dir, self.lang)
+            except Exception as e:  # noqa: BLE001
+                self.plan_sheets = []
+                self._say("plans: %s" % e)
+            self.plan_sig = sig
+            self.status.configure(text=shown)
+            labels = ["%d. %s" % (n, s[2]) for n, s in enumerate(self.plan_sheets, 1)]
+            self.plan_menu.configure(values=labels or [" "])
+        if not self.plan_sheets:
+            return None
+        self.plan_cur = max(0, min(self.plan_cur, len(self.plan_sheets) - 1))
+        self.plan_var.set("%d. %s" % (self.plan_cur + 1, self.plan_sheets[self.plan_cur][2]))
+        return self.plan_sheets[self.plan_cur][1]
+
+    def _plan_step(self, step: int) -> None:
+        if self.plan_sheets:
+            self.plan_cur = (self.plan_cur + step) % len(self.plan_sheets)
+        self._show_fig("plans")
+
+    def _plan_pick(self, label: str) -> None:
+        for n, s in enumerate(self.plan_sheets):
+            if label == "%d. %s" % (n + 1, s[2]):
+                self.plan_cur = n
+        self._show_fig("plans")
+
     def _show_fig(self, key: str, label=None) -> None:
         if label is None:
             self.cur_fig = key            # the figure tab; the dimension preview does not change it
             label = self.plot_lbl
-        path = self.figs.get(key)
+            if key == "plans":
+                self.plan_bar.pack(fill="x", before=self.plot_scroll)
+            else:
+                self.plan_bar.pack_forget()
+        if key == "plans" and label is self.plot_lbl:
+            path = self._plan_path()
+        else:
+            path = self.figs.get(key)
         if not path or not os.path.isfile(path):
             self._set_label_image(label, None, self.t('ui.aun_no_hay_datos_para_este_grafico'))
             return
@@ -710,7 +778,7 @@ class App(ctk.CTk):
         avail_h = self.winfo_height() / self.scale - (330 if label is self.dim_img else 190)
         maxw = max(300, min(1500, avail_w))
         maxh = max(200, min(900, avail_h))
-        if label is not self.dim_img and key in ("pat", "swr", "imp", "pareto"):
+        if label is not self.dim_img and key in ("pat", "swr", "imp", "pareto", "plans"):
             s = min(maxw / w, 1.4)           # width-limited, scrolls vertically
         else:
             s = min(maxw / w, maxh / h)
@@ -760,7 +828,6 @@ class App(ctk.CTk):
         self.canvas3d = FigureCanvasTkAgg(self.fig3d, master=p)
         self.canvas3d.get_tk_widget().pack(fill="both", expand=True, padx=4, pady=4)
         self.canvas3d.mpl_connect("scroll_event", self._scroll3d)
-        self._draw3d(True)
 
     def _scroll3d(self, event) -> None:
         """Mouse wheel: zoom the 3-D view."""
@@ -1016,7 +1083,7 @@ class App(ctk.CTk):
         self.pb.set(1.0)
         self.build = make_build(self.design, self.lang)
         try:
-            self.figs = make_figures(self.design, res, self.build, self.fig_dir, self.lang)
+            self.figs = make_figures(self.design, res, self.build, self.fig_dir, self.lang, plans=False)
         except Exception as e:  # noqa: BLE001
             self._say("figures: %s" % e)
         self._refresh_all()
@@ -1143,7 +1210,8 @@ class App(ctk.CTk):
         self._fill(self.tv_cut, cut)
         self._fill(self.tv_sup, sup)
         self._fill(self.tv_buy, buy)
-        self._show_fig(self.cur_fig)
+        if self.cur_fig != "plans" or self._plots_visible():
+            self._show_fig(self.cur_fig)
         self._draw3d()
 
     def destroy(self) -> None:

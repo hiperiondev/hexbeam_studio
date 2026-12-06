@@ -89,6 +89,7 @@ STRINGS = {
     "fig.imp": "Impedenza",
     "fig.pareto": "Pareto",
     "fig.pat": "Diagrammi",
+    "fig.plans": "Disegni",
     "fig.side": "Vista laterale",
     "fig.swr": "ROS",
     "fig.top": "Vista dall'alto",
@@ -137,6 +138,324 @@ STRINGS = {
     "opt.wire.Copper, thin PVC": "Rame, PVC sottile",
     "opt.wire.Copper-clad steel (CCS)": "Acciaio ramato (CCS)",
     "opt.wire.Stainless steel": "Acciaio inox",
+    "plan.band": "Banda",
+    "plan.front": "fronte",
+    "plan.front_view": "Vista frontale (guardando l'antenna da davanti)",
+    "plan.half_note": "è mostrata una metà: l'altra è la sua immagine speculare",
+    "plan.k_no": "N.",
+    "plan.k_part": "Componente",
+    "plan.k_qty": "Qtà",
+    "plan.k_sheet": "Foglio",
+    "plan.k_size": "Misura / lunghezza di taglio (mm)",
+    "plan.key_title": "Elenco dei componenti",
+    "plan.p_bus": "Ponticello del bus di alimentazione (lunghezza di taglio; due tra livelli consecutivi)",
+    "plan.p_coax": "Cavo coassiale di alimentazione con choke di modo comune 1:1",
+    "plan.p_coax_sz": "collegato al livello di alimentazione più basso",
+    "plan.p_cord": "Cordino di sostegno dalla cima del palo allo spreader (lunghezza di taglio)",
+    "plan.p_driven": "Filo dell'elemento alimentato (due metà per banda)",
+    "plan.p_guides": "Guidafili / clip sugli spreader",
+    "plan.p_guides_sz": "uno per ogni punto di fissaggio del filo",
+    "plan.p_hub": "Piastra del mozzo con morsetti per gli spreader (2 staffe a U per spreader)",
+    "plan.p_hub_sz": "radice a %s dall'asse del palo",
+    "plan.p_perimeter": "Cordino perimetrale tra le punte degli spreader (lunghezza di taglio)",
+    "plan.p_post": "Palo centrale con morsetti di alimentazione e occhielli",
+    "plan.p_refl": "Filo del riflettore (uno per banda)",
+    "plan.p_spacer": "Cordino distanziatore delle punte (due per banda)",
+    "plan.p_spreader": "Spreader (braccio in fibra di vetro) con guidafili",
+    "plan.post": "palo",
+    "plan.ref_many": "Fogli %s",
+    "plan.ref_one": "Foglio %s",
+    "plan.s1_sub": "Vista in pianta e vista frontale dell'antenna completa con tutte le bande. I numeri nei "
+                   "cerchi rimandano all'elenco dei componenti qui sotto e i fogli successivi dettagliano "
+                   "ogni componente. Tutte le quote sono in millimetri e derivano dal progetto calcolato.",
+    "plan.s1_title": "Assemblaggio generale ed elenco dei componenti",
+    "plan.s2_c_cords": "Legare un cordino dall'occhiello in cima al palo a ogni spreader, al segno del "
+                       "cordino.",
+    "plan.s2_c_feed": "Unire i livelli con i ponticelli del bus, collegare il coassiale e avvolgere il "
+                      "choke.",
+    "plan.s2_c_frame": "Legare i cordini perimetrali, poi controllare i lati e le diagonali dell'esagono.",
+    "plan.s2_c_hub": "Fissare la piastra e le coppie di morsetti di alimentazione sul palo alle altezze "
+                     "indicate.",
+    "plan.s2_c_marks": "Segnare sui sei tubi le posizioni dei fili secondo la tabella prima di montare "
+                       "qualsiasi cosa.",
+    "plan.s2_c_raise": "Sollevare l'antenna, misurare il ROS su ogni banda e accorciare in modo uguale i "
+                       "fili alimentati.",
+    "plan.s2_c_spreaders": "Bloccare i sei tubi nel mozzo, a 60° l'uno dall'altro, con S1 e S6 verso il "
+                           "fronte.",
+    "plan.s2_c_tips": "Legare i cordini distanziatori e realizzare le estremità dei fili.",
+    "plan.s2_c_wires": "Montare i fili di ogni banda, dalla frequenza più bassa alla più alta, nei "
+                       "guidafili.",
+    "plan.s2_sub": "I nove passi nell'ordine in cui conviene farli, ciascuno con il foglio che ne dà le "
+                   "misure. Seguire i numeri: ogni passo lascia il lavoro pronto per il successivo.",
+    "plan.s2_t_cords": "Cordini di sostegno",
+    "plan.s2_t_feed": "Bus di alimentazione e choke",
+    "plan.s2_t_frame": "Squadrare il telaio",
+    "plan.s2_t_hub": "Mozzo e palo",
+    "plan.s2_t_marks": "Segnare gli spreader",
+    "plan.s2_t_raise": "Sollevare, controllare, rifinire",
+    "plan.s2_t_spreaders": "Montare gli spreader",
+    "plan.s2_t_tips": "Distanziatori ed estremità",
+    "plan.s2_t_wires": "Fili, prima i più lunghi",
+    "plan.s2_title": "Sequenza di costruzione",
+    "plan.s3_c_front": "Anteriore",
+    "plan.s3_c_rear": "Posteriore",
+    "plan.s3_c_side": "Laterale",
+    "plan.s3_first": "primo segno del filo a %s",
+    "plan.s3_h1": "Fissare la piastra del mozzo al palo all'altezza indicata nel foglio 4.",
+    "plan.s3_h2": "Bloccare ogni tubo con due staffe a U entro i suoi %s mm di morsetto, con l'estremità "
+                  "interna verso il palo.",
+    "plan.s3_h3": "Disporre i tubi a 60° l'uno dall'altro con S1 e S6 rivolti verso il fronte dell'antenna.",
+    "plan.s3_h4": "Se il mozzo tiene i tubi in modo diverso, mantenere come riferimento i raggi orizzontali "
+                  "del foglio 5 e la disposizione a 60°.",
+    "plan.s3_h_chart": "Tabella (foglio 5)",
+    "plan.s3_h_len": "Tubo (mm)",
+    "plan.s3_h_pts": "Punti del filo sul tubo",
+    "plan.s3_how": "Come montare il mozzo",
+    "plan.s3_inner": "estremità interna (segno 0)",
+    "plan.s3_parts": "Minuteria del mozzo",
+    "plan.s3_plan": "Disposizione delle sei sedi, viste dall'alto",
+    "plan.s3_plan_note": "Cerchio tratteggiato: le radici degli spreader, a %s mm dall'asse del palo. I sei "
+                         "tubi sono a 60° l'uno dall'altro; gli azimut sono misurati dal fronte.",
+    "plan.s3_r_front": "B: vertice dell'elemento alimentato",
+    "plan.s3_r_rear": "E: gomito del riflettore",
+    "plan.s3_r_side": "A: estremità dell'alimentato; D: estremità del riflettore",
+    "plan.s3_roles": "Quali segni vanno su ogni spreader",
+    "plan.s3_root": "radice dello spreader",
+    "plan.s3_seat": "Sede di un tubo spreader (scala reale lungo il tubo)",
+    "plan.s3_seat_note": "Il tubo poggia nel morsetto dall'estremità interna fino alla radice dello "
+                         "spreader. L'asse del palo cade a %s mm dall'estremità interna, il morsetto è lungo "
+                         "%s mm e la radice è %s mm più avanti dell'asse lungo il tubo. Lo spessore del tubo "
+                         "disegnato è generico: usare il proprio tubo.",
+    "plan.s3_sub": "Come ogni tubo spreader si appoggia al mozzo: lunghezza del morsetto, posizione "
+                   "dell'asse del palo e della radice dello spreader, e la disposizione angolare delle sei "
+                   "sedi vista dall'alto.",
+    "plan.s3_title": "Piastra del mozzo e sedi degli spreader",
+    "plan.s3_ubolts": "staffe a U dentro il morsetto",
+    "plan.s4_b1": "Fissare la piastra del mozzo al palo all'altezza indicata e montare una coppia di "
+                  "morsetti per banda alle altezze della tabella.",
+    "plan.s4_b2": "Mantenere i due morsetti di ogni coppia ai lati opposti del palo, a %s mm di distanza "
+                  "(distanza di alimentazione).",
+    "plan.s4_b3": "Unire i morsetti di livelli consecutivi con i ponticelli, uno per lato, così che ogni "
+                  "banda sia alimentata in parallelo.",
+    "plan.s4_b4": "Collegare conduttore centrale e calza del coassiale al livello più basso, uno per lato.",
+    "plan.s4_b5": "Avvolgere il choke di modo comune nel coassiale, subito sotto il palo: %s.",
+    "plan.s4_build": "Come si costruisce",
+    "plan.s4_cap": "occhielli dei cordini",
+    "plan.s4_choke": "choke 1:1 (spire di coassiale)",
+    "plan.s4_coax": "verso il ricetrasmettitore",
+    "plan.s4_front": "Vista frontale del palo",
+    "plan.s4_h_jump": "ponticello: lunghezza → taglio",
+    "plan.s4_h_z": "z (mm)",
+    "plan.s4_h_zb": "dal piede del palo",
+    "plan.s4_hubplate": "piastra del mozzo\n(z = 0)",
+    "plan.s4_levels": "Livelli di alimentazione e ponticelli del bus",
+    "plan.s4_levels_note": "Taglio = lunghezza x %.3f (fattore di velocità del filo) + 2 x %s mm per i "
+                           "morsetti.",
+    "plan.s4_plan": "Morsetti di alimentazione, visti dall'alto",
+    "plan.s4_plan_note": "Ingrandito e non in scala. Ogni metà alimentata parte dal proprio morsetto verso "
+                         "lo spreader anteriore più vicino; i due morsetti sono separati dalla distanza di "
+                         "alimentazione.",
+    "plan.s4_ruler": "altezza sopra la piastra",
+    "plan.s4_sub": "Vista frontale del palo con una coppia di morsetti di alimentazione per banda, "
+                   "all'altezza del punto di alimentazione di quella banda. I morsetti sono uniti da brevi "
+                   "ponticelli che formano un bus verticale e il coassiale si collega al livello più basso. "
+                   "Le altezze sono misurate verso l'alto dalla piastra del mozzo.",
+    "plan.s4_title": "Palo centrale e bus di alimentazione",
+    "plan.s5_axis": "asse del palo",
+    "plan.s5_clamp": "nel morsetto",
+    "plan.s5_cord": "cordino",
+    "plan.s5_cordnote": "Fissaggio del cordino di sostegno su ogni spreader: segno %s mm, a un raggio di %s "
+                        "mm. Il cordino perimetrale si lega all'estremità di ogni spreader.",
+    "plan.s5_free": "estremità libera",
+    "plan.s5_front": "Spreader anteriori S1 e S6: vertice dell'elemento alimentato",
+    "plan.s5_g_front": "Anteriori S1, S6",
+    "plan.s5_g_rear": "Posteriori S3, S4",
+    "plan.s5_g_side_d": "Laterali S2, S5: estremità alim.",
+    "plan.s5_g_side_r": "Laterali S2, S5: estremità rifl.",
+    "plan.s5_h_mark": "segno",
+    "plan.s5_h_off": "distanz.",
+    "plan.s5_h_rad": "raggio",
+    "plan.s5_how": "Come leggere la tabella",
+    "plan.s5_len": "tubo %s",
+    "plan.s5_n1": "segno: distanza lungo il tubo dall'estremità interna al centro del guidafilo.",
+    "plan.s5_n2": "raggio: distanza orizzontale dall'asse del palo a quello stesso punto sull'antenna "
+                  "montata; usarlo come controllo nel montaggio del telaio (foglio 7).",
+    "plan.s5_n3": "distanz.: altezza del filo sopra (+) o sotto (-) il tubo in quel punto; usare un "
+                  "guidafilo o distanziale di quell'altezza.",
+    "plan.s5_n4": "L'asse del palo cade al segno %s mm (lunghezza del morsetto %s mm meno i %s mm tra l'asse "
+                  "del palo e la radice dello spreader). Se il mozzo tiene i tubi in modo diverso, usare le "
+                  "colonne del raggio come riferimento: non dipendono dal mozzo.",
+    "plan.s5_rear": "Spreader posteriori S3 e S4: gomiti del riflettore",
+    "plan.s5_side": "Spreader laterali S2 e S5: estremità dell'elemento alimentato (D) e del riflettore (R)",
+    "plan.s5_sub": "Segnare ogni tubo spreader con le posizioni qui sotto prima di montare qualsiasi cosa. "
+                   "Tutte le distanze sono misurate lungo il tubo dall'estremità INTERNA (quella che sta nel "
+                   "morsetto del mozzo). La stessa tabella vale per gli spreader dello stesso tipo sui due "
+                   "lati dell'antenna.",
+    "plan.s5_table": "Segni, raggi di controllo e distanziamenti (mm)",
+    "plan.s5_title": "Tabella dei segni sugli spreader",
+    "plan.s6_bow": "Profilo di curvatura da controllare sullo spreader montato",
+    "plan.s6_bow_note": "Altezza = %s x raggio al quadrato (raggio e altezza in metri). Con i cordini "
+                        "legati, misurare l'altezza del tubo sopra il piano del mozzo a questi raggi.",
+    "plan.s6_c_perim": "Cordino perimetrale",
+    "plan.s6_c_support": "Cordino di sostegno",
+    "plan.s6_c_total": "Totale",
+    "plan.s6_cords": "Lunghezze di taglio dei cordini",
+    "plan.s6_cut_note": "Cordino di sostegno: lunghezza retta %s mm più %s mm per i nodi. Cordino "
+                        "perimetrale: lato dell'esagono %s mm più %s mm per i nodi.",
+    "plan.s6_eye": "occhiello",
+    "plan.s6_f1": "Legare ogni cordino di sostegno a un occhiello in cima al palo con un nodo bulino o un "
+                  "giro e due mezzi colli.",
+    "plan.s6_f2": "Legare l'altra estremità allo spreader al segno %s mm (il segno \"cordino\" del foglio "
+                  "5).",
+    "plan.s6_f3": "Regolare finché ogni estremità di spreader è %s mm sopra il piano del mozzo e le sei "
+                  "estremità sono a livello.",
+    "plan.s6_f4": "Poi legare il cordino perimetrale da un'estremità all'altra su tutto il contorno; "
+                  "mantiene il telaio esagonale.",
+    "plan.s6_fit": "Come montare i cordini",
+    "plan.s6_h_cut": "taglio (mm)",
+    "plan.s6_h_m": "segno (mm)",
+    "plan.s6_h_part": "Cordino",
+    "plan.s6_h_qty": "Qtà",
+    "plan.s6_h_r": "raggio (mm)",
+    "plan.s6_h_z": "altezza (mm)",
+    "plan.s6_plane": "piano del mozzo",
+    "plan.s6_spreader": "spreader curvo",
+    "plan.s6_sub": "Vista laterale di uno spreader con il suo cordino di sostegno, il profilo di curvatura "
+                   "che il tubo deve assumere e le lunghezze di taglio dei cordini di sostegno e "
+                   "perimetrale. I sei spreader sono identici.",
+    "plan.s6_tie": "attacco del cordino",
+    "plan.s6_tip": "estremità: cordino perimetrale",
+    "plan.s6_title": "Cordini di sostegno e curvatura degli spreader",
+    "plan.s6_view": "Vista laterale (spreader S2 o S5 nel piano del disegno)",
+    "plan.s6_view_note": "Il cordino di sostegno va dall'occhiello in cima al palo allo spreader al %s %% "
+                         "del raggio dell'estremità. Quote: le distanze orizzontali sono misurate dall'asse "
+                         "del palo, le altezze dal piano del mozzo.",
+    "plan.s7_checks": "Controlli di squadra (da estremità a estremità, mm)",
+    "plan.s7_ck_long": "Diagonale lunga",
+    "plan.s7_ck_note": "I sei lati devono essere uguali e così le tre diagonali lunghe: conta più che le "
+                       "coppie siano uguali del valore assoluto. Misurare le estremità sul piano "
+                       "orizzontale.",
+    "plan.s7_ck_perim": "Cordino perimetrale (taglio)",
+    "plan.s7_ck_short": "Diagonale corta",
+    "plan.s7_ck_side": "Lato dell'esagono",
+    "plan.s7_ck_tip": "Altezza dell'estremità sopra il mozzo",
+    "plan.s7_h1": "Montare il telaio a terra con il palo disteso o tenuto in verticale, e disporre i sei "
+                  "spreader a 60° l'uno dall'altro.",
+    "plan.s7_h2": "Misurare i sei lati e le tre diagonali lunghe; spostare le estremità finché le coppie "
+                  "uguali coincidono.",
+    "plan.s7_h3": "Legare i cordini perimetrali in quella posizione, poi controllare le altezze delle "
+                  "estremità del foglio 6.",
+    "plan.s7_h_az": "azimut",
+    "plan.s7_h_check": "Controllo",
+    "plan.s7_h_fx": "avanti",
+    "plan.s7_h_hz": "altezza",
+    "plan.s7_h_len": "mm",
+    "plan.s7_h_ly": "sinistra",
+    "plan.s7_h_pairs": "Spreader",
+    "plan.s7_h_sp": "Spreader",
+    "plan.s7_how": "Come squadrare il telaio",
+    "plan.s7_leg_cord": "attacco del cordino di sostegno",
+    "plan.s7_leg_ring": "cerchi tratteggiati: raggio degli attacchi dei cordini e delle estremità",
+    "plan.s7_sub": "Vista in pianta del telaio con i sei spreader, i punti di attacco dei cordini di "
+                   "sostegno e dei cordini perimetrali, e le distanze da misurare sul telaio montato per "
+                   "essere certi che sia un esagono regolare.",
+    "plan.s7_tips": "Posizione delle estremità dall'asse del palo (mm)",
+    "plan.s7_tips_note": "Il fronte è +X (verso l'alto nella vista in pianta) e la sinistra è +Y. Usare "
+                         "queste coordinate per tracciare il telaio a terra con il palo nell'origine.",
+    "plan.s7_title": "Tracciatura del telaio e controlli di squadra",
+    "plan.s7_view": "Vista in pianta del telaio",
+    "plan.s8_all": "Elenco di taglio del filo dell'intera antenna (mm; totale in metri)",
+    "plan.s8_all_note": "Filo totale da tagliare %.1f m; acquistare il %d %% in più per gli sfridi (vedere "
+                        "l'elenco d'acquisto del rapporto).",
+    "plan.s8_c_driven": "Metà alimentata (x2)",
+    "plan.s8_c_jump": "Ponticello del bus in su (x2)",
+    "plan.s8_c_refl": "Riflettore (x1)",
+    "plan.s8_c_spacer": "Cordino distanziatore (x2)",
+    "plan.s8_c_total": "Filo (m)",
+    "plan.s8_end": "Estremità del filo (non in scala)",
+    "plan.s8_end_note": "Ogni estremità del filo supera di %s mm il suo punto del piano e si ripiega attorno "
+                        "al morsetto o al guidafilo; le lunghezze di taglio lo includono già (lunghezza del "
+                        "modello x %.3f + 2 estremità).",
+    "plan.s8_h_cut": "taglio",
+    "plan.s8_h_kn": "nodi",
+    "plan.s8_h_l": "L tra estremità",
+    "plan.s8_notes": "Note sulle quote",
+    "plan.s8_sp_note": "Taglio = L + nodi, in millimetri.",
+    "plan.s8_spacer_l": "cordino distanziatore",
+    "plan.s8_spacers": "Cordini distanziatori (due per banda)",
+    "plan.s8_stack": "Distanziamenti dei fili al vertice anteriore (scala reale delle altezze)",
+    "plan.s8_stack_note": "Altezza del filo di ogni banda sopra (+) o sotto (-) il tubo nel punto B. Gli "
+                          "altri punti sono nella tabella dei segni del foglio 5. Usare guidafili o "
+                          "distanziali che tengano ogni filo alla sua altezza.",
+    "plan.s8_sub": "Dettagli del distanziatore, dei distanziamenti e delle estremità del filo, con l'elenco "
+                   "di taglio di tutti i fili e cordini dell'antenna in un'unica tabella.",
+    "plan.s8_tail": "ripiegato e legato",
+    "plan.s8_tip": "Estremità di uno spreader laterale (pianta, non in scala)",
+    "plan.s8_tip_note": "L'estremità A dell'alimentato e l'estremità D del riflettore stanno ai lati del "
+                        "tubo e sono legate tra loro con il cordino distanziatore di lunghezza L (tabella "
+                        "sotto); tiene separati i due elementi.",
+    "plan.s8_title": "Dettagli ed elenco di taglio completo",
+    "plan.s8_to_leg": "verso il punto successivo",
+    "plan.s8_tube": "asse del tubo",
+    "plan.s8_vertex": "punto del piano",
+    "plan.sb_cut": "Elenco di taglio",
+    "plan.sb_cut_note": "Taglio = lunghezza del modello x %.3f + 2 x %s mm. La lunghezza del modello è la "
+                        "somma dei tratti disegnati in pianta; il taglio del distanziatore è la lunghezza "
+                        "tra le estremità più 60 mm di nodi.",
+    "plan.sb_h_cutl": "taglio (mm)",
+    "plan.sb_h_nec": "modello (mm)",
+    "plan.sb_h_pt": "Punto",
+    "plan.sb_h_sp": "Spreader",
+    "plan.sb_h_wire": "Filo",
+    "plan.sb_how": "Come montare questa banda",
+    "plan.sb_leg_d": "elemento alimentato (due metà)",
+    "plan.sb_leg_r": "riflettore",
+    "plan.sb_leg_s": "cordino distanziatore (lunghezza)",
+    "plan.sb_n1": "Montare le bande dalla frequenza più bassa alla più alta: questa è la banda %d di %d.",
+    "plan.sb_n2": "S2 e S5 portano le estremità A e D, S1 e S6 i vertici B, S3 e S4 i gomiti E del "
+                  "riflettore; il filo passa in un guidafilo in ogni punto.",
+    "plan.sb_n3": "Tagliare secondo l'elenco e tenere il filo lungo: la rifinitura finale è di solito 1-2 %% "
+                  "di una metà alimentata (da %s a %s mm). Accorciare entrambe le metà in modo uguale con un "
+                  "analizzatore d'antenna.",
+    "plan.sb_n4": "Legare per ultimi i cordini distanziatori, così che le estremità A e D restino "
+                  "distanziate della misura disegnata.",
+    "plan.sb_points": "Punti sugli spreader",
+    "plan.sb_points_note": "Segni come nel foglio 5 (lungo il tubo, dall'estremità interna); il raggio è la "
+                           "distanza orizzontale dall'asse del palo. C e C' sono i morsetti di "
+                           "alimentazione, z è la loro altezza sopra il mozzo; F esiste solo in un "
+                           "riflettore a W.",
+    "plan.sb_post": "palo",
+    "plan.sb_sub": "Intervallo di progetto %.3f-%.3f MHz. Banda %d di %d nell'ordine di installazione (prima "
+                   "i fili più lunghi). Vista in pianta con la lunghezza di ogni tratto, la posizione di "
+                   "ogni punto sugli spreader e le lunghezze di taglio.",
+    "plan.sb_title": "Piano dei fili: banda dei %s",
+    "plan.sb_view": "Vista in pianta dei fili dei %s",
+    "plan.sb_w_driven": "Metà alimentata (A-B-C)",
+    "plan.sb_w_jump": "Ponticello del bus verso %s",
+    "plan.sb_w_refl": "Riflettore (da D a D')",
+    "plan.sb_w_spacer": "Cordino distanziatore",
+    "plan.see_bands": "lunghezze di taglio nei fogli di ogni banda",
+    "plan.see_details": "lunghezze di taglio nell'ultimo foglio",
+    "plan.tb_ref": "Scala",
+    "plan.tb_ref_value": "reale in ogni vista (varia per foglio)",
+    "plan.tb_sheet": "Foglio",
+    "plan.tb_title": "Disegno",
+    "plan.tb_units": "Unità",
+    "plan.turn_r": "raggio di rotazione",
+    "plan.use_assembly": "Vista generale ed elenco dei componenti: controllare di avere tutti i pezzi e "
+                         "vedere come si incastrano.",
+    "plan.use_band": "Tagliare e montare i fili di questa banda: ogni tratto, i punti sugli spreader e le "
+                     "lunghezze di taglio.",
+    "plan.use_cords": "Tagliare i cordini di sostegno e controllare la curvatura degli spreader.",
+    "plan.use_details": "Dettagli dei distanziatori di punta, delle distanze e dei capi dei fili, con "
+                        "l'elenco di taglio dell'intera antenna.",
+    "plan.use_frame": "Tracciare l'esagono a terra e squadrarlo con le misure indicate.",
+    "plan.use_hub": "Preparare il mozzo e le sei sedi degli spreader prima di ogni altra cosa.",
+    "plan.use_marks": "Segnare ogni tubo spreader: stampare questo foglio e tenerlo sul banco di lavoro.",
+    "plan.use_post": "Tagliare il palo centrale, montare i morsetti di alimentazione, cablare il bus e "
+                     "avvolgere il choke.",
+    "plan.use_sequence": "Ordine di montaggio in nove piccoli disegni; tenerlo a portata di mano durante la "
+                         "costruzione.",
     "plt.elev": "elev.",
     "plt.front": "fronte",
     "plt.in_segment": "ROS nel segmento min/max:",
@@ -151,7 +470,7 @@ STRINGS = {
     "rep.3_lista_de_corte_del_alambre_y_cuerdas_de_": "3. Lista di taglio del filo e dei cordini delle punte",
     "rep.4_marcas_sobre_los_spreaders": "4. Segni sugli spreader",
     "rep.5_elementos_de_soporte_y_compra": "5. Elementi di supporto e acquisti",
-    "rep.6_planos_por_banda_cotas_en_metros": "6. Disegni per banda (quote in metri)",
+    "rep.6_construction_drawings": "6. Disegni costruttivi (quote in millimetri)",
     "rep.7_impedancia_y_diagramas_de_radiacion": "7. Impedenza e diagrammi di radiazione",
     "rep.8_busqueda_de_dimensiones_frente_de_pareto": "8. Ricerca delle dimensioni (fronte di Pareto)",
     "rep.9_verificacion_de_convergencia_de_la_segme": "9. Verifica di convergenza della segmentazione",
@@ -211,7 +530,6 @@ STRINGS = {
     "rep.espacio_libre": "spazio libero",
     "rep.estado": "Stato",
     "rep.excitado": "Alimentato ",
-    "rep.excitado_cada_mitad": "alimentato (ogni metà)",
     "rep.excitado_total_por_mitad": "Alimentato: totale per metà",
     "rep.f_r_peor_db": "peggior F/R (dB)",
     "rep.frente": "fronte",
@@ -250,13 +568,41 @@ STRINGS = {
     "rep.pagina": "Pagina",
     "rep.plan_de_compra_largos_comerciales_configur": "Piano di acquisto (lunghezze commerciali configurate)",
     "rep.plan_de_cortes": "Piano di taglio",
+    "rep.plans_conv1": "Le unità sono millimetri salvo diversa indicazione del foglio; il filo totale è dato "
+                       "in metri.",
+    "rep.plans_conv2": "Segno: distanza lungo il tubo spreader dall'estremità INTERNA, quella dentro il "
+                       "morsetto del mozzo. Raggio: distanza orizzontale dall'asse del palo allo stesso "
+                       "punto dell'antenna montata, per verificare il telaio.",
+    "rep.plans_conv3": "Distanza (stand-off): altezza del filo sopra (+) o sotto (-) l'asse del tubo curvato "
+                       "nel suo punto di fissaggio.",
+    "rep.plans_conv4": "Colori: ogni banda mantiene il suo colore su tutti i fogli. Le linee continue sono "
+                       "elementi alimentati, quelle tratteggiate sono riflettori e quelle marroni sono "
+                       "cordini.",
+    "rep.plans_conv5": "Punti: A punta dell'elemento alimentato, B suo vertice, C morsetti di alimentazione "
+                       "sul palo, D punta del riflettore, E gomito del riflettore, F centro di un riflettore "
+                       "a W; le lettere con apice appartengono alla metà speculare.",
+    "rep.plans_conv6": "Leggere i numeri, non misurare la carta: i fogli sono scalati alla pagina e le viste "
+                       "marcate 'non in scala' sono schematiche. Le antenne reali richiedono una rifinitura "
+                       "finale dell'1-2 % con un analizzatore d'antenna.",
+    "rep.plans_conv_title": "Convenzioni dei disegni",
+    "rep.plans_h_drawing": "Disegno",
+    "rep.plans_h_sheet": "Foglio",
+    "rep.plans_h_use": "A cosa serve",
+    "rep.plans_intro": "I %d fogli seguenti sono i disegni costruttivi di questa antenna. Tutte le quote "
+                       "sono calcolate dal progetto di questo rapporto (lo stesso modello che è stato "
+                       "simulato), quindi i fogli si possono stampare in A4 e usare sul banco di lavoro. "
+                       "Seguire l'ordine dell'indice: prima mozzo, palo e telaio, poi i fili banda per "
+                       "banda, e finire con l'elenco di taglio.",
+    "rep.plans_layout": "I fogli seguono l'impostazione dei disegni di hexbeam pubblicati e dei manuali dei "
+                        "kit (vista generale, elenco dei componenti, dettaglio del mozzo, piano dei fili per "
+                        "banda ed elenco di taglio), quindi si possono confrontare con essi: il Broadband "
+                        "Hexbeam di G3TXQ e i manuali di montaggio dei kit commerciali.",
     "rep.punta_a_punta_3f_0_06_de_nudos": "da punta a punta %.3f + 0.06 di nodi",
     "rep.punta_a_punta_3f_m_nudos": "da punta a punta %.3f m + nodi",
     "rep.punta_s2": "punta (S2)",
     "rep.punta_s5": "punta (S5)",
     "rep.punto": "Punto",
     "rep.radio_de_giro": "Raggio di rotazione",
-    "rep.reflector": "riflettore",
     "rep.reflector_2": "Riflettore",
     "rep.reflector_3": "Riflettore ",
     "rep.reflector_total": "Riflettore: totale",
@@ -424,6 +770,9 @@ STRINGS = {
     "ui.stack_max": "Distanza massima tra le bande utilizzabile dall'ottimizzatore (m)",
     "ui.peso": "Peso",
     "ui.plan_de_compra": "Piano di acquisto",
+    "ui.plans_busy": "Disegno dei fogli costruttivi in corso...",
+    "ui.plans_hint": "Fogli costruttivi calcolati con il progetto attuale; non richiedono simulazione. Vanno "
+                     "nel rapporto PDF e si esportano come hexbeam_plan_NN.png.",
     "ui.poste_central": "Palo centrale",
     "ui.primero_simule_u_optimice": "Simulare o ottimizzare prima.",
     "ui.stale_results": "I dati di ingresso sono cambiati dopo l'ultima simulazione, quindi i risultati non li riguardano più. Simulare o ottimizzare di nuovo prima di esportare.",

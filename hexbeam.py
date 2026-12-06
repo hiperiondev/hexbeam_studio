@@ -36,6 +36,8 @@ Files of the toolkit
   hexbeam_build.py   wire cut list, supports, marks on spreaders, purchase plan
   hexbeam_pattern.py smooth resampling of the radiation-pattern tables
   hexbeam_plots.py   presentation figures (side view, VSWR/impedance, patterns, 3-D surface)
+  hexbeam_plans.py   construction drawing sheets (assembly, hub, post, marks, cords, frame,
+                     wire plan per band, cut list)
   hexbeam_report.py  text/CSV exports and the PDF report
   hexbeam_run.py     quality presets, optimise() and export_all() shared by CLI and GUI
   hexbeam_gui.py     CustomTkinter front-end

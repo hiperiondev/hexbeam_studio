@@ -89,6 +89,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'fig.imp': 'Impedancia',
  'fig.pareto': 'Pareto',
  'fig.pat': 'Patrones',
+ 'fig.plans': 'Planos',
  'fig.side': 'Vista lateral',
  'fig.swr': 'ROE',
  'fig.top': 'Vista superior',
@@ -137,6 +138,317 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'opt.wire.Copper, thin PVC': 'Cobre, PVC fino',
  'opt.wire.Copper-clad steel (CCS)': 'Acero cobreado (CCS)',
  'opt.wire.Stainless steel': 'Acero inoxidable',
+ 'plan.band': 'Banda',
+ 'plan.front': 'frente',
+ 'plan.front_view': 'Vista frontal (mirando la antena desde el frente)',
+ 'plan.half_note': 'se muestra la mitad: la otra es su imagen especular',
+ 'plan.k_no': 'N.º',
+ 'plan.k_part': 'Pieza',
+ 'plan.k_qty': 'Cant.',
+ 'plan.k_sheet': 'Hoja',
+ 'plan.k_size': 'Medida / largo de corte (mm)',
+ 'plan.key_title': 'Lista de piezas',
+ 'plan.p_bus': 'Puente del bus de alimentación (largo de corte; dos entre niveles consecutivos)',
+ 'plan.p_coax': 'Coaxial de alimentación con choque de modo común 1:1',
+ 'plan.p_coax_sz': 'conectado en el nivel de alimentación más bajo',
+ 'plan.p_cord': 'Tirante del extremo del poste al spreader (largo de corte)',
+ 'plan.p_driven': 'Hilo del elemento excitado (dos mitades por banda)',
+ 'plan.p_guides': 'Guías / clips de hilo en los spreaders',
+ 'plan.p_guides_sz': 'uno por punto de sujeción del hilo',
+ 'plan.p_hub': 'Plato con abrazaderas de spreaders (2 grampas en U por spreader)',
+ 'plan.p_hub_sz': 'raíz a %s del eje del poste',
+ 'plan.p_perimeter': 'Cuerda perimetral entre puntas de spreaders (largo de corte)',
+ 'plan.p_post': 'Poste central con terminales de alimentación y ojales',
+ 'plan.p_refl': 'Hilo del reflector (uno por banda)',
+ 'plan.p_spacer': 'Cuerda separadora de puntas (dos por banda)',
+ 'plan.p_spreader': 'Spreader (brazo de fibra de vidrio) con guías de hilo',
+ 'plan.post': 'poste',
+ 'plan.ref_many': 'Hojas %s',
+ 'plan.ref_one': 'Hoja %s',
+ 'plan.s1_sub': 'Vista en planta y vista frontal de la antena completa con todas las bandas. Los globos '
+                'remiten a la lista de piezas de abajo y las hojas siguientes detallan cada pieza. Todas las '
+                'cotas están en milímetros y salen del diseño calculado.',
+ 'plan.s1_title': 'Montaje general y lista de piezas',
+ 'plan.s2_c_cords': 'Ate un tirante desde el ojal de la parte alta del poste a cada spreader, en la marca '
+                    'del tirante.',
+ 'plan.s2_c_feed': 'Una los niveles con los puentes del bus, conecte el coaxial y bobine el choque.',
+ 'plan.s2_c_frame': 'Ate las cuerdas perimetrales y compruebe los lados y las diagonales del hexágono.',
+ 'plan.s2_c_hub': 'Fije el plato y los pares de terminales de alimentación en el poste a las alturas '
+                  'indicadas.',
+ 'plan.s2_c_marks': 'Marque en los seis tubos las posiciones de los hilos según la tabla antes de armar '
+                    'nada.',
+ 'plan.s2_c_raise': 'Levante la antena, mida la ROE en cada banda y recorte por igual los hilos excitados.',
+ 'plan.s2_c_spreaders': 'Sujete los seis tubos en el plato, a 60° entre sí, con S1 y S6 hacia el frente.',
+ 'plan.s2_c_tips': 'Ate las cuerdas separadoras de puntas y haga los extremos de los hilos.',
+ 'plan.s2_c_wires': 'Coloque los hilos de cada banda, de la frecuencia más baja a la más alta, por las '
+                    'guías.',
+ 'plan.s2_sub': 'Los nueve pasos en el orden en que conviene hacerlos, cada uno con la hoja que da sus '
+                'medidas. Siga los números: cada paso deja el trabajo listo para el siguiente.',
+ 'plan.s2_t_cords': 'Tirantes de sostén',
+ 'plan.s2_t_feed': 'Bus de alimentación y choque',
+ 'plan.s2_t_frame': 'Escuadre el marco',
+ 'plan.s2_t_hub': 'Plato y poste',
+ 'plan.s2_t_marks': 'Marque los spreaders',
+ 'plan.s2_t_raise': 'Levante, controle, ajuste',
+ 'plan.s2_t_spreaders': 'Coloque los spreaders',
+ 'plan.s2_t_tips': 'Separadores y extremos',
+ 'plan.s2_t_wires': 'Hilos, primero los largos',
+ 'plan.s2_title': 'Secuencia de construcción',
+ 'plan.s3_c_front': 'Delantero',
+ 'plan.s3_c_rear': 'Trasero',
+ 'plan.s3_c_side': 'Lateral',
+ 'plan.s3_first': 'primera marca de hilo en %s',
+ 'plan.s3_h1': 'Fije el plato al poste a la altura indicada en la hoja 4.',
+ 'plan.s3_h2': 'Sujete cada tubo con dos grampas en U dentro de sus %s mm de abrazadera, con el extremo '
+               'interior hacia el poste.',
+ 'plan.s3_h3': 'Coloque los tubos a 60° entre sí con S1 y S6 apuntando al frente de la antena.',
+ 'plan.s3_h4': 'Si su plato sujeta los tubos de otra forma, conserve como referencia los radios horizontales '
+               'de la hoja 5 y la disposición a 60°.',
+ 'plan.s3_h_chart': 'Tabla (hoja 5)',
+ 'plan.s3_h_len': 'Tubo (mm)',
+ 'plan.s3_h_pts': 'Puntos de hilo en el tubo',
+ 'plan.s3_how': 'Cómo montar el plato',
+ 'plan.s3_inner': 'extremo interior (marca 0)',
+ 'plan.s3_parts': 'Herrajes del plato',
+ 'plan.s3_plan': 'Disposición de los seis asientos, vista desde arriba',
+ 'plan.s3_plan_note': 'Círculo de puntos: las raíces de los spreaders, a %s mm del eje del poste. Los seis '
+                      'tubos están a 60° entre sí; los acimuts se miden desde el frente.',
+ 'plan.s3_r_front': 'B: vértice del elemento excitado',
+ 'plan.s3_r_rear': 'E: codo del reflector',
+ 'plan.s3_r_side': 'A: punta del excitado; D: punta del reflector',
+ 'plan.s3_roles': 'Qué marcas van en cada spreader',
+ 'plan.s3_root': 'raíz del spreader',
+ 'plan.s3_seat': 'Asiento de un tubo spreader (escala real a lo largo del tubo)',
+ 'plan.s3_seat_note': 'El tubo descansa en la abrazadera desde su extremo interior hasta la raíz del '
+                      'spreader. El eje del poste cae a %s mm del extremo interior, la abrazadera mide %s mm '
+                      'y la raíz está %s mm más adelante que el eje a lo largo del tubo. El grosor del tubo '
+                      'dibujado es genérico: use su propio tubo.',
+ 'plan.s3_sub': 'Cómo se asienta cada tubo spreader en el plato: largo de la abrazadera, posición del eje '
+                'del poste y de la raíz del spreader, y la disposición angular de los seis asientos vista '
+                'desde arriba.',
+ 'plan.s3_title': 'Plato central y asientos de los spreaders',
+ 'plan.s3_ubolts': 'grampas en U dentro de la abrazadera',
+ 'plan.s4_b1': 'Fije el plato al poste a la altura indicada y monte un par de terminales por banda a las '
+               'alturas de la tabla.',
+ 'plan.s4_b2': 'Mantenga los dos terminales de cada par a ambos lados del poste, separados %s mm (espacio de '
+               'alimentación).',
+ 'plan.s4_b3': 'Una los terminales de niveles consecutivos con los puentes, uno de cada lado, de modo que '
+               'cada banda quede alimentada en paralelo.',
+ 'plan.s4_b4': 'Conecte el vivo y la malla del coaxial en el nivel más bajo, cada uno a un lado.',
+ 'plan.s4_b5': 'Bobine el choque de modo común en el coaxial, justo debajo del poste: %s.',
+ 'plan.s4_build': 'Cómo se construye',
+ 'plan.s4_cap': 'ojales de tirantes',
+ 'plan.s4_choke': 'choque 1:1 (espiras de coaxial)',
+ 'plan.s4_coax': 'hacia el equipo',
+ 'plan.s4_front': 'Vista frontal del poste',
+ 'plan.s4_h_jump': 'puente: largo → corte',
+ 'plan.s4_h_z': 'z (mm)',
+ 'plan.s4_h_zb': 'desde el pie del poste',
+ 'plan.s4_hubplate': 'plato\n(z = 0)',
+ 'plan.s4_levels': 'Niveles de alimentación y puentes del bus',
+ 'plan.s4_levels_note': 'Corte = largo x %.3f (factor de velocidad del hilo) + 2 x %s mm para los '
+                        'terminales.',
+ 'plan.s4_plan': 'Terminales de alimentación, vistos desde arriba',
+ 'plan.s4_plan_note': 'Ampliado y sin escala. Cada mitad excitada sale de su terminal hacia el spreader '
+                      'delantero más cercano; los dos terminales están separados por el espacio de '
+                      'alimentación.',
+ 'plan.s4_ruler': 'altura sobre el plato',
+ 'plan.s4_sub': 'Vista frontal del poste con un par de terminales de alimentación por banda, a la altura del '
+                'punto de alimentación de esa banda. Los terminales se unen con puentes cortos que forman un '
+                'bus vertical y el coaxial se conecta en el nivel más bajo. Las alturas se miden hacia '
+                'arriba desde el plato.',
+ 'plan.s4_title': 'Poste central y bus de alimentación',
+ 'plan.s5_axis': 'eje del poste',
+ 'plan.s5_clamp': 'en la abrazadera',
+ 'plan.s5_cord': 'tirante',
+ 'plan.s5_cordnote': 'Amarre del tirante de sostén en cada spreader: marca %s mm, a un radio de %s mm. La '
+                     'cuerda perimetral se ata en la punta de cada spreader.',
+ 'plan.s5_free': 'extremo libre',
+ 'plan.s5_front': 'Spreaders delanteros S1 y S6: vértice del elemento excitado',
+ 'plan.s5_g_front': 'Delanteros S1, S6',
+ 'plan.s5_g_rear': 'Traseros S3, S4',
+ 'plan.s5_g_side_d': 'Laterales S2, S5: punta excitado',
+ 'plan.s5_g_side_r': 'Laterales S2, S5: punta reflector',
+ 'plan.s5_h_mark': 'marca',
+ 'plan.s5_h_off': 'separ.',
+ 'plan.s5_h_rad': 'radio',
+ 'plan.s5_how': 'Cómo leer la tabla',
+ 'plan.s5_len': 'tubo %s',
+ 'plan.s5_n1': 'marca: distancia a lo largo del tubo, desde su extremo interior hasta el centro de la guía '
+               'del hilo.',
+ 'plan.s5_n2': 'radio: distancia horizontal desde el eje del poste hasta ese mismo punto en la antena '
+               'armada; úsela como control al armar el marco (hoja 7).',
+ 'plan.s5_n3': 'separ.: altura del hilo sobre (+) o bajo (-) el tubo en ese punto; use una guía o separador '
+               'de esa altura.',
+ 'plan.s5_n4': 'El eje del poste cae en la marca %s mm (largo de abrazadera %s mm menos los %s mm entre el '
+               'eje del poste y la raíz del spreader). Si su plato sujeta los tubos de otra forma, use las '
+               'columnas de radio como referencia: no dependen del plato.',
+ 'plan.s5_rear': 'Spreaders traseros S3 y S4: codos del reflector',
+ 'plan.s5_side': 'Spreaders laterales S2 y S5: puntas del elemento excitado (D) y del reflector (R)',
+ 'plan.s5_sub': 'Marque cada tubo spreader con las posiciones de abajo antes de armar nada. Todas las '
+                'distancias se miden a lo largo del tubo desde su extremo INTERIOR (el que va en la '
+                'abrazadera del plato). La misma tabla sirve para los spreaders del mismo tipo a ambos lados '
+                'de la antena.',
+ 'plan.s5_table': 'Marcas, radios de control y separaciones (mm)',
+ 'plan.s5_title': 'Tabla de marcas en los spreaders',
+ 'plan.s6_bow': 'Perfil de curvatura para controlar en el spreader armado',
+ 'plan.s6_bow_note': 'Altura = %s x radio al cuadrado (radio y altura en metros). Con los tirantes atados, '
+                     'mida la altura del tubo sobre el plano del plato en estos radios.',
+ 'plan.s6_c_perim': 'Cuerda perimetral',
+ 'plan.s6_c_support': 'Tirante de sostén',
+ 'plan.s6_c_total': 'Total',
+ 'plan.s6_cords': 'Largos de corte de las cuerdas',
+ 'plan.s6_cut_note': 'Tirante: largo recto %s mm más %s mm de nudos. Cuerda perimetral: lado del hexágono %s '
+                     'mm más %s mm de nudos.',
+ 'plan.s6_eye': 'ojal',
+ 'plan.s6_f1': 'Ate cada tirante a un ojal en la parte superior del poste con un as de guía o una vuelta y '
+               'dos medios cotes.',
+ 'plan.s6_f2': 'Ate el otro extremo al spreader en la marca %s mm (la marca "tirante" de la hoja 5).',
+ 'plan.s6_f3': 'Ajuste hasta que cada punta de spreader quede %s mm sobre el plano del plato y las seis '
+               'puntas estén a nivel.',
+ 'plan.s6_f4': 'Después ate la cuerda perimetral de punta a punta en todo el contorno; mantiene el marco '
+               'hexagonal.',
+ 'plan.s6_fit': 'Cómo colocar las cuerdas',
+ 'plan.s6_h_cut': 'corte (mm)',
+ 'plan.s6_h_m': 'marca (mm)',
+ 'plan.s6_h_part': 'Cuerda',
+ 'plan.s6_h_qty': 'Cant.',
+ 'plan.s6_h_r': 'radio (mm)',
+ 'plan.s6_h_z': 'altura (mm)',
+ 'plan.s6_plane': 'plano del plato',
+ 'plan.s6_spreader': 'spreader curvado',
+ 'plan.s6_sub': 'Vista lateral de un spreader con su tirante, el perfil de curvatura que debe tomar el tubo '
+                'y los largos de corte de los tirantes y de la cuerda perimetral. Los seis spreaders son '
+                'idénticos.',
+ 'plan.s6_tie': 'amarre del tirante',
+ 'plan.s6_tip': 'punta: cuerda perimetral',
+ 'plan.s6_title': 'Tirantes de sostén y curvatura de los spreaders',
+ 'plan.s6_view': 'Vista lateral (spreader S2 o S5 en el plano del dibujo)',
+ 'plan.s6_view_note': 'El tirante va desde el ojal en la parte superior del poste hasta el spreader al %s %% '
+                      'del radio de la punta. Cotas: las distancias horizontales se miden desde el eje del '
+                      'poste, las alturas desde el plano del plato.',
+ 'plan.s7_checks': 'Controles de escuadra (de punta a punta, mm)',
+ 'plan.s7_ck_long': 'Diagonal larga',
+ 'plan.s7_ck_note': 'Los seis lados deben ser iguales, y también las tres diagonales largas: importa más que '
+                    'los pares sean iguales que el valor absoluto. Mida las puntas en el plano horizontal.',
+ 'plan.s7_ck_perim': 'Cuerda perimetral (corte)',
+ 'plan.s7_ck_short': 'Diagonal corta',
+ 'plan.s7_ck_side': 'Lado del hexágono',
+ 'plan.s7_ck_tip': 'Altura de la punta sobre el plato',
+ 'plan.s7_h1': 'Arme el marco en el suelo con el poste acostado o sostenido en vertical, y coloque los seis '
+               'spreaders a 60° entre sí.',
+ 'plan.s7_h2': 'Mida los seis lados y las tres diagonales largas; mueva las puntas hasta que los pares '
+               'iguales coincidan.',
+ 'plan.s7_h3': 'Ate las cuerdas perimetrales en esa posición y compruebe las alturas de las puntas de la '
+               'hoja 6.',
+ 'plan.s7_h_az': 'acimut',
+ 'plan.s7_h_check': 'Control',
+ 'plan.s7_h_fx': 'frente',
+ 'plan.s7_h_hz': 'altura',
+ 'plan.s7_h_len': 'mm',
+ 'plan.s7_h_ly': 'izquierda',
+ 'plan.s7_h_pairs': 'Spreaders',
+ 'plan.s7_h_sp': 'Spreader',
+ 'plan.s7_how': 'Cómo escuadrar el marco',
+ 'plan.s7_leg_cord': 'amarre del tirante',
+ 'plan.s7_leg_ring': 'círculos de puntos: radio de los amarres y de las puntas',
+ 'plan.s7_sub': 'Vista en planta del marco con los seis spreaders, los puntos de amarre de los tirantes y '
+                'las cuerdas perimetrales, y las distancias a medir en el marco armado para asegurar que es '
+                'un hexágono regular.',
+ 'plan.s7_tips': 'Posición de las puntas desde el eje del poste (mm)',
+ 'plan.s7_tips_note': 'El frente es +X (hacia arriba en la vista en planta) y la izquierda es +Y. Use estas '
+                      'coordenadas para trazar el marco en el suelo con el poste en el origen.',
+ 'plan.s7_title': 'Trazado del marco y controles de escuadra',
+ 'plan.s7_view': 'Vista en planta del marco',
+ 'plan.s8_all': 'Lista de corte del hilo de toda la antena (mm; total en metros)',
+ 'plan.s8_all_note': 'Hilo total a cortar %.1f m; compre %d %% más para cubrir los desperdicios (vea la '
+                     'lista de compra del informe).',
+ 'plan.s8_c_driven': 'Mitad excitada (x2)',
+ 'plan.s8_c_jump': 'Puente de bus hacia arriba (x2)',
+ 'plan.s8_c_refl': 'Reflector (x1)',
+ 'plan.s8_c_spacer': 'Cuerda separadora (x2)',
+ 'plan.s8_c_total': 'Hilo (m)',
+ 'plan.s8_end': 'Extremo del hilo (sin escala)',
+ 'plan.s8_end_note': 'Cada extremo del hilo pasa %s mm más allá de su punto del plano y se dobla alrededor '
+                     'del terminal o de la guía; los largos de corte ya lo incluyen (largo del modelo x %.3f '
+                     '+ 2 extremos).',
+ 'plan.s8_h_cut': 'corte',
+ 'plan.s8_h_kn': 'nudos',
+ 'plan.s8_h_l': 'L entre puntas',
+ 'plan.s8_notes': 'Notas sobre las cotas',
+ 'plan.s8_sp_note': 'Corte = L + nudos, en milímetros.',
+ 'plan.s8_spacer_l': 'cuerda separadora',
+ 'plan.s8_spacers': 'Cuerdas separadoras de puntas (dos por banda)',
+ 'plan.s8_stack': 'Separaciones de los hilos en el vértice delantero (escala real de alturas)',
+ 'plan.s8_stack_note': 'Altura del hilo de cada banda sobre (+) o bajo (-) el tubo en el punto B. Los demás '
+                       'puntos están en la tabla de marcas de la hoja 5. Use guías o separadores que '
+                       'mantengan cada hilo a su altura.',
+ 'plan.s8_sub': 'Detalles del separador de puntas, de las separaciones y de los extremos del hilo, con la '
+                'lista de corte de todos los hilos y cuerdas de la antena en una sola tabla.',
+ 'plan.s8_tail': 'doblado y atado',
+ 'plan.s8_tip': 'Punta de un spreader lateral (planta, sin escala)',
+ 'plan.s8_tip_note': 'La punta A del excitado y la punta D del reflector cuelgan a ambos lados del tubo y se '
+                     'atan entre sí con la cuerda separadora de largo L (tabla de abajo); mantiene separados '
+                     'los dos elementos.',
+ 'plan.s8_title': 'Detalles y lista de corte completa',
+ 'plan.s8_to_leg': 'hacia el siguiente punto',
+ 'plan.s8_tube': 'eje del tubo',
+ 'plan.s8_vertex': 'punto del plano',
+ 'plan.sb_cut': 'Lista de corte',
+ 'plan.sb_cut_note': 'Corte = largo del modelo x %.3f + 2 x %s mm. El largo del modelo es la suma de los '
+                     'tramos dibujados en la planta; el corte del separador es el largo entre puntas más 60 '
+                     'mm de nudos.',
+ 'plan.sb_h_cutl': 'corte (mm)',
+ 'plan.sb_h_nec': 'modelo (mm)',
+ 'plan.sb_h_pt': 'Punto',
+ 'plan.sb_h_sp': 'Spreader',
+ 'plan.sb_h_wire': 'Hilo',
+ 'plan.sb_how': 'Cómo colocar esta banda',
+ 'plan.sb_leg_d': 'elemento excitado (dos mitades)',
+ 'plan.sb_leg_r': 'reflector',
+ 'plan.sb_leg_s': 'cuerda separadora de puntas (largo)',
+ 'plan.sb_n1': 'Coloque las bandas de la frecuencia más baja a la más alta: ésta es la banda %d de %d.',
+ 'plan.sb_n2': 'S2 y S5 llevan las puntas A y D, S1 y S6 los vértices B, S3 y S4 los codos E del reflector; '
+               'el hilo pasa por una guía en cada punto.',
+ 'plan.sb_n3': 'Corte según la lista y deje el hilo largo: el ajuste final suele ser de 1-2 %% de una mitad '
+               'excitada (%s a %s mm). Recorte ambas mitades por igual con un analizador de antenas.',
+ 'plan.sb_n4': 'Ate al final las cuerdas separadoras de puntas, para que las puntas A y D queden separadas '
+               'por la distancia dibujada.',
+ 'plan.sb_points': 'Puntos en los spreaders',
+ 'plan.sb_points_note': 'Marcas como en la hoja 5 (a lo largo del tubo, desde su extremo interior); el radio '
+                        "es la distancia horizontal desde el eje del poste. C y C' son los terminales de "
+                        'alimentación, z es su altura sobre el plato; F existe solo en un reflector en W.',
+ 'plan.sb_post': 'poste',
+ 'plan.sb_sub': 'Rango de diseño %.3f-%.3f MHz. Banda %d de %d en el orden de instalación (primero los hilos '
+                'más largos). Vista en planta con el largo de cada tramo, la posición de cada punto en los '
+                'spreaders y los largos de corte.',
+ 'plan.sb_title': 'Plano de hilos: banda de %s',
+ 'plan.sb_view': 'Vista en planta de los hilos de %s',
+ 'plan.sb_w_driven': 'Mitad excitada (A-B-C)',
+ 'plan.sb_w_jump': 'Puente de bus a %s',
+ 'plan.sb_w_refl': "Reflector (D a D')",
+ 'plan.sb_w_spacer': 'Cuerda separadora',
+ 'plan.see_bands': 'largos de corte en las hojas de cada banda',
+ 'plan.see_details': 'largos de corte en la última hoja',
+ 'plan.tb_ref': 'Escala',
+ 'plan.tb_ref_value': 'real en cada vista (varía según la hoja)',
+ 'plan.tb_sheet': 'Hoja',
+ 'plan.tb_title': 'Plano',
+ 'plan.tb_units': 'Unidades',
+ 'plan.turn_r': 'radio de giro',
+ 'plan.use_assembly': 'Vista general y lista de piezas: compruebe que tiene todas las piezas y vea cómo '
+                      'encajan.',
+ 'plan.use_band': 'Corte y coloque los hilos de esta banda: cada tramo, los puntos en los spreaders y los '
+                  'largos de corte.',
+ 'plan.use_cords': 'Corte los tirantes de sostén y compruebe la curvatura de los spreaders.',
+ 'plan.use_details': 'Detalles de los separadores de punta, las separaciones y los extremos de hilo, con la '
+                     'lista de corte de toda la antena.',
+ 'plan.use_frame': 'Trace el hexágono en el suelo y escuádrelo con las medidas indicadas.',
+ 'plan.use_hub': 'Prepare el plato central y los seis asientos de los spreaders antes que nada.',
+ 'plan.use_marks': 'Marque cada tubo spreader: imprima esta hoja y téngala en el banco de trabajo.',
+ 'plan.use_post': 'Corte el poste central, coloque los bornes de alimentación, cablee el bus y arrolle el '
+                  'choke.',
+ 'plan.use_sequence': 'Orden de armado en nueve dibujos pequeños; téngalo a mano mientras construye.',
  'plt.elev': 'elev.',
  'plt.front': 'frente',
  'plt.in_segment': 'ROE en el segmento mín/máx:',
@@ -151,7 +463,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'rep.3_lista_de_corte_del_alambre_y_cuerdas_de_': '3. Lista de corte del alambre y cuerdas de punta',
  'rep.4_marcas_sobre_los_spreaders': '4. Marcas sobre los spreaders',
  'rep.5_elementos_de_soporte_y_compra': '5. Elementos de soporte y compra',
- 'rep.6_planos_por_banda_cotas_en_metros': '6. Planos por banda (cotas en metros)',
+ 'rep.6_construction_drawings': '6. Planos de construcción (cotas en milímetros)',
  'rep.7_impedancia_y_diagramas_de_radiacion': '7. Impedancia y diagramas de radiación',
  'rep.8_busqueda_de_dimensiones_frente_de_pareto': '8. Búsqueda de dimensiones (frente de Pareto)',
  'rep.9_verificacion_de_convergencia_de_la_segme': '9. Verificación de convergencia de la segmentación',
@@ -210,7 +522,6 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'rep.espacio_libre': 'espacio libre',
  'rep.estado': 'Estado',
  'rep.excitado': 'Excitado ',
- 'rep.excitado_cada_mitad': 'excitado (cada mitad)',
  'rep.excitado_total_por_mitad': 'Excitado: total por mitad',
  'rep.f_r_peor_db': 'F/R peor (dB)',
  'rep.frente': 'frente',
@@ -249,13 +560,40 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'rep.pagina': 'Página',
  'rep.plan_de_compra_largos_comerciales_configur': 'Plan de compra (largos comerciales configurados)',
  'rep.plan_de_cortes': 'Plan de cortes',
+ 'rep.plans_conv1': 'Las unidades son milímetros salvo que una hoja indique otra cosa; el alambre total se '
+                    'da en metros.',
+ 'rep.plans_conv2': 'Marca: distancia a lo largo del tubo spreader desde su extremo INTERIOR, el que va '
+                    'dentro de la abrazadera del plato. Radio: distancia horizontal desde el eje del poste '
+                    'al mismo punto de la antena armada, para verificar el marco.',
+ 'rep.plans_conv3': 'Separación (stand-off): altura del hilo sobre (+) o bajo (-) el eje del tubo curvado en '
+                    'su punto de sujeción.',
+ 'rep.plans_conv4': 'Colores: cada banda conserva su color en todas las hojas. Las líneas continuas son '
+                    'elementos excitados, las discontinuas son reflectores y las marrones son cuerdas.',
+ 'rep.plans_conv5': 'Puntos: A punta del elemento excitado, B su vértice, C bornes de alimentación en el '
+                    'poste, D punta del reflector, E codo del reflector, F centro de un reflector en W; las '
+                    'letras con apóstrofo son de la mitad simétrica.',
+ 'rep.plans_conv6': 'Lea los números, no mida el papel: las hojas están escaladas a la página y las vistas '
+                    "marcadas 'sin escala' son esquemáticas. Las antenas reales necesitan un ajuste final de "
+                    '1-2 % con un analizador de antenas.',
+ 'rep.plans_conv_title': 'Convenciones de los planos',
+ 'rep.plans_h_drawing': 'Plano',
+ 'rep.plans_h_sheet': 'Hoja',
+ 'rep.plans_h_use': 'Para qué sirve',
+ 'rep.plans_intro': 'Las %d hojas siguientes son los planos de construcción de esta antena. Todas las cotas '
+                    'se calculan a partir del diseño de este informe (el mismo modelo que se simuló), de '
+                    'modo que las hojas pueden imprimirse en A4 y usarse en el banco de trabajo. Siga el '
+                    'orden del índice: primero plato, poste y marco, luego los hilos banda por banda, y '
+                    'termine con la lista de corte.',
+ 'rep.plans_layout': 'Las hojas siguen la organización de los planos de hexbeam publicados y de los manuales '
+                     'de kits (vista general, lista de piezas, detalle del plato, plano de hilos por banda y '
+                     'lista de corte), de modo que se pueden comparar con ellos: el Broadband Hexbeam de '
+                     'G3TXQ y los manuales de montaje de kits comerciales.',
  'rep.punta_a_punta_3f_0_06_de_nudos': 'punta a punta %.3f + 0.06 de nudos',
  'rep.punta_a_punta_3f_m_nudos': 'punta a punta %.3f m + nudos',
  'rep.punta_s2': 'punta (S2)',
  'rep.punta_s5': 'punta (S5)',
  'rep.punto': 'Punto',
  'rep.radio_de_giro': 'Radio de giro',
- 'rep.reflector': 'reflector',
  'rep.reflector_2': 'Reflector',
  'rep.reflector_3': 'Reflector ',
  'rep.reflector_total': 'Reflector: total',
@@ -419,6 +757,9 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'ui.stack_max': 'Separación máxima entre bandas que puede usar el optimizador (m)',
  'ui.peso': 'Peso',
  'ui.plan_de_compra': 'Plan de compra',
+ 'ui.plans_busy': 'Dibujando las hojas de construcción...',
+ 'ui.plans_hint': 'Hojas de construcción calculadas con el diseño actual; no necesitan simulación. Van al '
+                  'informe PDF y se exportan como hexbeam_plan_NN.png.',
  'ui.poste_central': 'Poste central',
  'ui.primero_simule_u_optimice': 'Primero simule u optimice.',
  'ui.stale_results': 'Los datos de entrada cambiaron después de la última simulación, por lo que los resultados ya no les corresponden. Simule u optimice de nuevo antes de exportar.',

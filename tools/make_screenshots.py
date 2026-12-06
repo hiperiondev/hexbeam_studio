@@ -23,32 +23,42 @@ make_screenshots.py - Regenerate the GUI screenshots used by the README files.
 
 The script starts the real GUI and, for every requested language, optimises a small
 design (default: 20m, 15m, 10m with the "fast" preset, so that the log is in that
-language) and photographs every tab and every plot.  The images are written to
-``<out>/<lang>/<name>.png``.
+language) and photographs every tab and every plot.  It also saves three sample sheets of
+the construction drawings (assembly, marking chart and the wire plan of the first band).
+The images are written to ``<out>/<lang>/<name>.png``.
+
+With ``--plans-only`` only the sample sheets are written, from the initial dimensions of
+the design: no GUI, no display and no nec2c are needed.
 
 Usage
 -----
   xvfb-run -a -s "-screen 0 1500x950x24" python3 tools/make_screenshots.py --out docs/images
   python3 tools/make_screenshots.py --out docs/images --langs en --bands 20m,17m,15m
+  python3 tools/make_screenshots.py --out docs/images --plans-only
 
 Requirements: nec2c, Tk (python3-tk), a display (a real one or Xvfb) and the packages of
-requirements.txt.
+requirements.txt (``--plans-only`` needs only the packages of requirements.txt).
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from PIL import ImageGrab  # noqa: E402
-
-import hexbeam_gui  # noqa: E402
 import i18n  # noqa: E402
+from hexbeam_build import make_build  # noqa: E402
+from hexbeam_core import Design, default_bands, initial_params  # noqa: E402
+from hexbeam_plans import make_plans  # noqa: E402
+
+# Sample construction sheets: (number of the sheet, file name); the first band sheet is the eighth.
+PLAN_SAMPLES = [(1, "16_plan_assembly"), (5, "17_plan_marks"), (8, "18_plan_band")]
 
 
 class Shooter:
@@ -72,6 +82,7 @@ class Shooter:
             return
         self.settle()
         app = self.app
+        from PIL import ImageGrab
         x, y = app.winfo_rootx(), app.winfo_rooty()
         w, h = app.winfo_width(), app.winfo_height()
         im = ImageGrab.grab(bbox=(x, y, x + w, y + h), xdisplay=os.environ.get("DISPLAY"))
@@ -84,8 +95,21 @@ class Shooter:
         self.settle()
 
 
+def save_plan_samples(design: Design, out_dir: str, lang: str) -> None:
+    """Write the sample construction sheets of ``design`` to ``out_dir``."""
+    os.makedirs(out_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        drawn = make_plans(design, make_build(design, lang), tmp, lang)
+        sheets = {int(key[5:]): path for key, path, _title in drawn}
+        for num, name in PLAN_SAMPLES:
+            if num in sheets:
+                shutil.copyfile(sheets[num], os.path.join(out_dir, name + ".png"))
+                print("  saved", os.path.join(out_dir, name + ".png"))
+
+
 def find_help_icon(widget, key: str):
     """First visible HelpIcon with the given help key below ``widget``."""
+    import hexbeam_gui
     if isinstance(widget, hexbeam_gui.HelpIcon) and widget.key == key and widget.winfo_viewable():
         return widget
     for child in widget.winfo_children():
@@ -125,6 +149,7 @@ def configure(app, bands: str, quality: str) -> None:
 
 
 def shoot_language(app, shot: Shooter, args, export_dir: str) -> None:
+    import hexbeam_gui
     app._set_lang(i18n.language_name(shot.lang))
     app.update()
     shot.settle(1.0)
@@ -166,6 +191,9 @@ def shoot_language(app, shot: Shooter, args, export_dir: str) -> None:
         app._show_fig(key)
         shot.grab("%02d_plots_%s" % (7 + i, key))
 
+    if not shot.only or any(name in shot.only for _num, name in PLAN_SAMPLES):
+        save_plan_samples(app.design, shot.out_dir, shot.lang)
+
     shot.tab("ui.tab_3d")
     app.mode3d_var.set(app.t("ui.view3d_antenna"))
     app._view3d_preset("iso")
@@ -193,7 +221,21 @@ def main() -> int:
                     help="comma separated image names to (re)write, e.g. 15_export; default: all")
     ap.add_argument("--export-dir", default="/tmp",
                     help="parent folder for the sample export shown on the Export tab")
+    ap.add_argument("--plans-only", action="store_true",
+                    help="write only the sample construction sheets, from the initial dimensions (no GUI)")
     args = ap.parse_args()
+
+    if args.plans_only:
+        for code in args.langs.split(","):
+            print("language", code)
+            design = Design()
+            design.bands = default_bands(args.bands.split(","))
+            design.settings.lang = code
+            design.params = initial_params(design)
+            save_plan_samples(design, os.path.join(args.out, code), code)
+        return 0
+
+    import hexbeam_gui
 
     export_dir = os.path.join(args.export_dir, "hexbeam_out")
     os.makedirs(export_dir, exist_ok=True)
