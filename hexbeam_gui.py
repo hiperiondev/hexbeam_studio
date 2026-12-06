@@ -1,0 +1,1128 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Hexbeam Studio - calculation, nec2c simulation, optimisation and build plan for multiband hexbeams.
+# Copyright (C) 2026 Emiliano Gonzalez - LU3VEA
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""
+hexbeam_gui.py - CustomTkinter front-end (light mode) for Hexbeam Studio.
+
+Tabs: Design (bands and settings) / Dimensions / Simulate and optimise /
+Construction (cut list, supports, purchase plan) / Plots / Export.
+All heavy work runs in a worker thread and reports through a queue.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+from typing import Dict, List, Optional
+
+import customtkinter as ctk
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from hexbeam_run import QUALITY, export_all, optimise  # noqa: E402
+from hexbeam_build import Build, make_build  # noqa: E402
+from hexbeam_core import (BAND_DB, GROUND_PRESETS, WIRE_PRESETS, Band, Design,  # noqa: E402
+                          default_bands, find_nec2c, initial_params, validate_geometry,
+                          validate_settings)
+from hexbeam_opt import EtaClock, OptResult, simulate_current  # noqa: E402
+from hexbeam_report import bandwidth_swr2, fig_side_view, fig_top_view, make_figures  # noqa: E402
+import i18n  # noqa: E402
+from hexbeam_pattern import dense_pattern  # noqa: E402
+from hexbeam_plots import PAPER, draw_antenna3d, draw_pattern3d  # noqa: E402
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
+
+ctk.set_appearance_mode("light")
+ctk.set_default_color_theme("blue")
+
+FIG_TABS = ["top", "side", "swr", "imp", "pat", "pareto"]
+SCALES = [100, 125, 150, 175, 200, 250, 300]
+PREFS_PATH = os.path.join(os.path.expanduser("~"), ".hexbeam_gui.json")
+ORANGE = "#b8460a"          # dark orange of the help icons
+ORANGE_EDGE = "#8f3506"
+
+
+def load_prefs() -> dict:
+    try:
+        with open(PREFS_PATH, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_prefs(p: dict) -> None:
+    try:
+        with open(PREFS_PATH, "w", encoding="utf-8") as fh:
+            json.dump(p, fh)
+    except OSError:
+        pass
+
+
+def detect_scale() -> int:
+    """Suggested UI scale in percent.  Windows/macOS scale the widgets by themselves
+    through customtkinter / Tk, so only X11 needs a correction from the screen DPI."""
+    if not sys.platform.startswith("linux"):
+        return 100
+    try:
+        r = tk.Tk()
+        r.withdraw()
+        dpi = r.winfo_fpixels("1i")
+        r.destroy()
+    except tk.TclError:
+        return 100
+    want = dpi / 96.0 * 100
+    return min(SCALES, key=lambda x: abs(x - want))
+
+
+def _bg_of(w) -> str:
+    """Resolved (light mode) background colour of a customtkinter widget."""
+    while w is not None:
+        try:
+            c = w.cget("fg_color")
+        except (tk.TclError, ValueError, AttributeError):
+            c = None
+        if c and c != "transparent":
+            return c[0] if isinstance(c, (tuple, list)) else c
+        w = getattr(w, "master", None)
+    return "#ebebeb"
+
+
+def _open_image(path: str) -> Image.Image:
+    """Load an image completely and close its file."""
+    with Image.open(path) as im:
+        return im.convert("RGB")
+
+
+class MapVar:
+    """Option-menu variable showing a translated label but returning the raw value."""
+
+    def __init__(self, var: tk.StringVar, rev: Dict[str, str]) -> None:
+        self.var, self.rev = var, rev
+
+    def get(self) -> str:
+        return self.rev.get(self.var.get(), self.var.get())
+
+
+class Tooltip:
+    """Small floating help window shown while the mouse is over a widget."""
+
+    def __init__(self, widget, text_fn, scale_fn) -> None:
+        self.w, self.text_fn, self.scale_fn = widget, text_fn, scale_fn
+        self.tip = None
+        self.job = None
+        widget.bind("<Enter>", self._enter, add="+")
+        widget.bind("<Leave>", self._leave, add="+")
+        widget.bind("<Destroy>", self._leave, add="+")
+
+    def _enter(self, _e=None) -> None:
+        self._leave()
+        self.job = self.w.after(120, self._show)
+
+    def _leave(self, _e=None) -> None:
+        if self.job:
+            try:
+                self.w.after_cancel(self.job)
+            except tk.TclError:
+                pass
+            self.job = None
+        if self.tip is not None:
+            try:
+                self.tip.destroy()
+            except tk.TclError:
+                pass
+            self.tip = None
+
+    def _show(self) -> None:
+        text = self.text_fn()[:i18n.MAX_HELP]
+        if not text:
+            return
+        sc = self.scale_fn()
+        tip = tk.Toplevel(self.w)
+        tip.wm_overrideredirect(True)
+        try:
+            tip.wm_attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        tk.Label(tip, text=text, justify="left", wraplength=int(430 * sc), bg="#fff8e1",
+                 fg="#222222", relief="solid", borderwidth=1, padx=int(8 * sc), pady=int(6 * sc),
+                 font=("Segoe UI", max(8, int(round(10 * sc))))).pack()
+        tip.update_idletasks()
+        x = self.w.winfo_rootx() + int(18 * sc)
+        y = self.w.winfo_rooty() + int(22 * sc)
+        tw, th = tip.winfo_reqwidth(), tip.winfo_reqheight()
+        x = max(0, min(x, self.w.winfo_screenwidth() - tw - 4))
+        if y + th > self.w.winfo_screenheight() - 4:
+            y = max(0, self.w.winfo_rooty() - th - 6)
+        tip.wm_geometry("+%d+%d" % (x, y))
+        self.tip = tip
+
+
+class HelpIcon(tk.Canvas):
+    """Dark orange circle with a white '?'; the help text appears on mouse-over."""
+
+    def __init__(self, parent, app, key: str) -> None:
+        d = max(14, int(round(18 * app.scale)))
+        super().__init__(parent, width=d, height=d, highlightthickness=0, bd=0,
+                         bg=_bg_of(parent), cursor="question_arrow")
+        self.create_oval(1, 1, d - 1, d - 1, fill=ORANGE, outline=ORANGE_EDGE)
+        self.create_text(d / 2, d / 2 + 0.5, text="?", fill="white",
+                         font=("Segoe UI", max(7, int(round(d * 0.55))), "bold"))
+        self.key = key
+        Tooltip(self, lambda: i18n.help_text(app.lang, key), lambda: app.scale)
+
+
+class App(ctk.CTk):
+    def __init__(self) -> None:
+        prefs = load_prefs()
+        pct = int(prefs.get("scale", 0)) or detect_scale()
+        self.lang = prefs.get("lang", "es") if prefs.get("lang") in i18n.available() else "es"
+        self.scale_pct = pct if pct in SCALES else 100
+        self.scale = self.scale_pct / 100.0
+        ctk.set_widget_scaling(self.scale)
+        ctk.set_window_scaling(self.scale)
+        super().__init__()
+        self.title("Hexbeam Studio")
+        self._fit_window()
+        self.design = Design()
+        self.design.bands = default_bands(list(BAND_DB.keys()))
+        for b in self.design.bands:
+            b.active = b.name in ("20m", "17m", "15m", "12m", "10m")
+        self.design.settings.nec2c = find_nec2c("")
+        self.result: Optional[OptResult] = None
+        self.build: Optional[Build] = None
+        self.figs: Dict[str, str] = {}
+        self.fig_dir = tempfile.mkdtemp(prefix="hexbeam_gui_")
+        self.q: "queue.Queue" = queue.Queue()
+        self.cancel_ev = threading.Event()
+        self.worker: Optional[threading.Thread] = None
+        self.cur_fig = "top"
+        self._quality = "normal"
+        self._warm = False
+        self.out_path = os.path.join(os.path.expanduser("~"), "hexbeam_out")
+        self.band3d = ""
+        self.view3d = "iso"            # camera preset of the 3-D antenna
+        self.zoom3d = 1.0
+        self.log_buf: List[str] = []
+        self._last_prog = ""
+        self.eta = EtaClock()
+        self.bv: Dict[str, dict] = {}
+        self._build_ui()
+        self.after(150, self._poll)
+
+    # ------------------------------------------------------------------ helpers
+    def t(self, key: str) -> str:
+        return i18n.tr(self.lang, key)
+
+    def _fit_window(self) -> None:
+        """Window size in unscaled units, limited to the screen."""
+        sw = self.winfo_screenwidth() / self.scale
+        sh = self.winfo_screenheight() / self.scale
+        w, h = int(min(1280, sw - 40)), int(min(820, sh - 80))
+        self.geometry("%dx%d" % (w, h))
+        self.minsize(int(min(1100, w)), int(min(700, h)))
+
+    def _help(self, parent, key: str) -> HelpIcon:
+        return HelpIcon(parent, self, key)
+
+    def _save_prefs(self) -> None:
+        save_prefs({"lang": self.lang, "scale": self.scale_pct})
+
+    def _tree(self, parent, cols, widths, height=8):
+        style = ttk.Style()
+        style.theme_use("clam")
+        fs = max(8, int(round(10 * self.scale)))
+        style.configure("Treeview", rowheight=int(24 * self.scale), font=("Segoe UI", fs),
+                        background="#ffffff", fieldbackground="#ffffff")
+        style.configure("Treeview.Heading", font=("Segoe UI", fs, "bold"),
+                        background="#e5edf1")
+        fr = ctk.CTkFrame(parent, fg_color="transparent")
+        tv = ttk.Treeview(fr, columns=cols, show="headings", height=height)
+        for c, w in zip(cols, widths):
+            tv.heading(c, text=c)
+            tv.column(c, width=int(w * self.scale), anchor="center", stretch=True)
+        sb = ttk.Scrollbar(fr, orient="vertical", command=tv.yview)
+        tv.configure(yscrollcommand=sb.set)
+        tv.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        return fr, tv
+
+    def _fill(self, tv, rows):
+        tv.delete(*tv.get_children())
+        for r in rows:
+            tv.insert("", "end", values=r)
+
+    # --------------------------------------------------------------------- UI
+    def _build_ui(self) -> None:
+        for w in self.winfo_children():
+            w.destroy()
+        top = ctk.CTkFrame(self, fg_color="transparent")
+        top.pack(fill="x", padx=10, pady=(8, 0))
+        ctk.CTkLabel(top, text="Hexbeam Studio", font=ctk.CTkFont(size=22, weight="bold")).pack(side="left")
+        ctk.CTkLabel(top, text="  " + self.t('ui.calculo_simulacion_nec2c_y_construccion'),
+                     text_color="#5b6b78").pack(side="left")
+        self._help(top, "scale").pack(side="right", padx=(4, 0))
+        self.scale_menu = ctk.CTkOptionMenu(top, values=["%d%%" % x for x in SCALES], width=80,
+                                            command=self._set_scale)
+        self.scale_menu.set("%d%%" % self.scale_pct)
+        self.scale_menu.pack(side="right")
+        ctk.CTkLabel(top, text=self.t("ui.scale")).pack(side="right", padx=6)
+        self._help(top, "lang").pack(side="right", padx=(14, 0))
+        self.lang_codes = {i18n.language_name(c): c for c in i18n.available()}
+        self.lang_menu = ctk.CTkOptionMenu(top, values=list(self.lang_codes), width=110,
+                                           command=self._set_lang)
+        self.lang_menu.set(i18n.language_name(self.lang))
+        self.lang_menu.pack(side="right")
+        ctk.CTkLabel(top, text=self.t('ui.idioma')).pack(side="right", padx=6)
+
+        self.tabs = ctk.CTkTabview(self)
+        self.tabs.pack(fill="both", expand=True, padx=10, pady=8)
+        names = [self.t('ui.diseno'), self.t('ui.dimensiones'),
+                 self.t('ui.simular_optimizar'),
+                 self.t('ui.construccion'), self.t('ui.graficos'), self.t("ui.tab_3d"),
+                 self.t('ui.exportar')]
+        self.tab = {}
+        for n in names:
+            self.tab[n] = self.tabs.add(n)
+        self._tab_design(self.tab[names[0]])
+        self._tab_dims(self.tab[names[1]])
+        self._tab_run(self.tab[names[2]])
+        self._tab_build(self.tab[names[3]])
+        self._tab_plots(self.tab[names[4]])
+        self._tab_3d(self.tab[names[5]])
+        self._tab_export(self.tab[names[6]])
+        self.status = ctk.CTkLabel(self, text=self.t('ui.listo'), anchor="w",
+                                   text_color="#34495e")
+        self.status.pack(fill="x", padx=12, pady=(0, 6))
+        self._refresh_all()
+        self._set_busy(bool(self.worker and self.worker.is_alive()))
+
+    def _set_lang(self, shown: str) -> None:
+        v = self.lang_codes.get(shown, shown)
+        self._read()
+        self.lang = v
+        self.design.settings.lang = v
+        self._save_prefs()
+        if self.result and self.build:
+            self.build = make_build(self.design, self.lang)
+            try:
+                self.figs = make_figures(self.design, self.result, self.build, self.fig_dir, self.lang)
+            except Exception as e:  # noqa: BLE001
+                self.log_buf.append("figures: %s" % e)
+        self._build_ui()
+
+    def _set_scale(self, v: str) -> None:
+        self._read()
+        self.scale_pct = int(v.rstrip("%"))
+        self.scale = self.scale_pct / 100.0
+        ctk.set_widget_scaling(self.scale)
+        ctk.set_window_scaling(self.scale)
+        self._save_prefs()
+        self._fit_window()
+        self._build_ui()
+
+    # ------------------------------------------------------------ design tab
+    def _tab_design(self, p) -> None:
+        left = ctk.CTkFrame(p)
+        left.pack(side="left", fill="y", padx=(0, 8), pady=4)
+        ctk.CTkLabel(left, text=self.t('ui.bandas_a_cubrir'),
+                     font=ctk.CTkFont(size=14, weight="bold")).grid(row=0, column=0, columnspan=5,
+                                                                       pady=(8, 4), padx=8, sticky="w")
+        for j, (h, hk) in enumerate([(self.t('ui.usar'), "band_use"), (self.t('ui.banda'), "band_name"),
+                                     (self.t('ui.desde_mhz'), "band_lo"), (self.t('ui.hasta_mhz'), "band_hi"),
+                                     (self.t('ui.peso'), "band_w")]):
+            hf = ctk.CTkFrame(left, fg_color="transparent")
+            hf.grid(row=1, column=j, padx=2)
+            ctk.CTkLabel(hf, text=h, text_color="#5b6b78").pack(side="left")
+            self._help(hf, hk).pack(side="left", padx=(3, 0))
+        self.bv = {}
+        all_b = {b.name: b for b in self.design.bands}
+        row = 2
+        for name in list(all_b.keys()):
+            b = all_b[name]
+            a = tk.BooleanVar(value=b.active)
+            lo = tk.StringVar(value="%.3f" % b.f_lo)
+            hi = tk.StringVar(value="%.3f" % b.f_hi)
+            w = tk.StringVar(value="%.1f" % b.weight)
+            ctk.CTkCheckBox(left, text="", variable=a, width=24).grid(row=row, column=0, padx=6, pady=2)
+            ctk.CTkLabel(left, text=name).grid(row=row, column=1, padx=4)
+            ctk.CTkEntry(left, textvariable=lo, width=78).grid(row=row, column=2, padx=3)
+            ctk.CTkEntry(left, textvariable=hi, width=78).grid(row=row, column=3, padx=3)
+            ctk.CTkEntry(left, textvariable=w, width=48).grid(row=row, column=4, padx=3)
+            self.bv[name] = dict(a=a, lo=lo, hi=hi, w=w)
+            row += 1
+        ctk.CTkLabel(left, text=self.t('ui.banda_propia_nombre_mhz'),
+                     text_color="#5b6b78").grid(row=row, column=0, columnspan=5, pady=(10, 2), padx=8, sticky="w")
+        row += 1
+        self.cb_name = tk.StringVar(value="60m")
+        self.cb_lo = tk.StringVar(value="5.3515")
+        self.cb_hi = tk.StringVar(value="5.3665")
+        ctk.CTkEntry(left, textvariable=self.cb_name, width=60).grid(row=row, column=1, padx=3)
+        ctk.CTkEntry(left, textvariable=self.cb_lo, width=78).grid(row=row, column=2, padx=3)
+        ctk.CTkEntry(left, textvariable=self.cb_hi, width=78).grid(row=row, column=3, padx=3)
+        ctk.CTkButton(left, text="+", width=30, command=self._add_custom).grid(row=row, column=4, padx=3)
+        self._help(left, "custom_band").grid(row=row, column=5, padx=3)
+        ctk.CTkLabel(left, text=self.t('ui.los_segmentos_por_defecto_son_el_area_de_i'),
+                     text_color="#5b6b78", wraplength=360, justify="left").grid(
+            row=row + 1, column=0, columnspan=5, padx=8, pady=8, sticky="w")
+
+        right = ctk.CTkScrollableFrame(p)
+        right.pack(side="left", fill="both", expand=True, pady=4)
+        st = self.design.settings
+        self.sv: Dict[str, tk.Variable] = {}
+
+        def sect(txt):
+            ctk.CTkLabel(right, text=txt, font=ctk.CTkFont(size=14, weight="bold")).pack(
+                anchor="w", pady=(10, 2), padx=6)
+
+        def line(label, widget_fn):
+            f = ctk.CTkFrame(right, fg_color="transparent")
+            f.pack(fill="x", padx=6, pady=2)
+            ctk.CTkLabel(f, text=label, width=340, anchor="w").pack(side="left")
+            widget_fn(f)
+            self._help(f, widget_fn.hk).pack(side="left", padx=8)
+
+        def entry(key, val, w=110):
+            v = tk.StringVar(value=str(val))
+            self.sv[key] = v
+
+            def mk(f):
+                ctk.CTkEntry(f, textvariable=v, width=w).pack(side="left")
+            mk.hk = key
+            return mk
+
+        def menu(key, vals, val, w=200, prefix=None):
+            if prefix is None:
+                v = tk.StringVar(value=val)
+                self.sv[key] = v
+                shown = list(vals)
+                var = v
+            else:
+                lab = {x: self.t("opt.%s.%s" % (prefix, x)) for x in vals}
+                var = tk.StringVar(value=lab.get(val, val))
+                self.sv[key] = MapVar(var, {y: x for x, y in lab.items()})
+                shown = [lab[x] for x in vals]
+
+            def mk(f):
+                ctk.CTkOptionMenu(f, values=shown, variable=var, width=w).pack(side="left")
+            mk.hk = key
+            return mk
+
+        sect(self.t('ui.material_y_estructura'))
+        line(self.t('ui.alambre_del_elemento'), menu("wire_preset", list(WIRE_PRESETS), st.wire_preset, 240, "wire"))
+        line(self.t('ui.diametro_del_alambre_mm'), entry("wire_dia", st.wire_dia_mm))
+        line(self.t('ui.forma_del_reflector'),
+             menu("shape", ["U", "W"], st.refl_shape, 160, "shape"))
+        line(self.t('ui.radio_max_de_la_banda_mas_baja_m_0_auto'),
+             entry("rmax", st.rmax_m))
+        line(self.t('ui.arco_del_spreader_c_z_cr2'), entry("bow", st.bow_c))
+        line(self.t('ui.geometria'),
+             menu("geom", ["conformal", "flat"], st.geometry_mode, 300, "geom"))
+        line(self.t('ui.paso_de_apilado_entre_bandas_m'), entry("pitch", st.stack_pitch_m))
+        line(self.t('ui.stack_max'), entry("stackmax", st.stack_max_m))
+        line(self.t('ui.separacion_minima_entre_planos_m'), entry("zstep", st.min_z_step_m))
+        line(self.t('ui.separacion_de_alimentacion_m'), entry("feedgap", st.feed_gap_m))
+        line(self.t('ui.feed_zone_h'), entry("feedh", st.feed_zone_h_m))
+        line(self.t('ui.final_scale'), entry("finalscale", st.final_scale))
+        line(self.t('ui.tolerancia_de_punta_por_extremo_m'),
+             entry("endallow", st.end_allow_m))
+        sect(self.t('ui.entorno_de_simulacion'))
+        line(self.t('ui.entorno'), menu("ground", ["free", "real"], st.ground, 150, "ground"))
+        line(self.t('ui.tipo_de_suelo'), menu("gclass", list(GROUND_PRESETS), st.ground_class, 150, "gclass"))
+        line(self.t('ui.altura_del_plato_sobre_el_suelo_m'),
+             entry("hub", st.hub_height_m))
+        sect(self.t('ui.objetivos_de_optimizacion'))
+        line(self.t('ui.f_b_objetivo_db'), entry("fb", st.fb_target_db))
+        line(self.t('ui.roe_objetivo'), entry("swrt", st.swr_target))
+        line(self.t('ui.impedancia_de_referencia_ohm'), entry("z0", st.z0))
+        line(self.t('ui.calidad_de_la_busqueda'),
+             menu("quality", list(QUALITY), self._quality, 150, "quality"))
+        self.sv["fast_ground"] = tk.BooleanVar(value=st.fast_ground_search)
+        f = ctk.CTkFrame(right, fg_color="transparent")
+        f.pack(fill="x", padx=6, pady=2)
+        ctk.CTkCheckBox(f, text=self.t('ui.fast_ground'),
+                        variable=self.sv["fast_ground"]).pack(side="left")
+        self._help(f, "fast_ground").pack(side="left", padx=8)
+        self.sv["warm"] = tk.BooleanVar(value=self._warm)
+        f = ctk.CTkFrame(right, fg_color="transparent")
+        f.pack(fill="x", padx=6, pady=2)
+        ctk.CTkCheckBox(f, text=self.t('ui.arranque_desde_dimensiones_actuales'),
+                        variable=self.sv["warm"]).pack(side="left")
+        self._help(f, "warm").pack(side="left", padx=8)
+        line(self.t('ui.nucleos_de_cpu_0_auto'), entry("jobs", st.jobs))
+        sect(self.t('ui.motor_nec2c'))
+        f = ctk.CTkFrame(right, fg_color="transparent")
+        f.pack(fill="x", padx=6, pady=2)
+        self.sv["nec2c"] = tk.StringVar(value=st.nec2c)
+        ctk.CTkEntry(f, textvariable=self.sv["nec2c"], width=420).pack(side="left")
+        ctk.CTkButton(f, text="...", width=36, command=self._browse_nec).pack(side="left", padx=4)
+        self._help(f, "nec2c").pack(side="left", padx=4)
+        sect(self.t('ui.largos_comerciales_disponibles_m_separados'))
+        line(self.t('ui.spreaders'), entry("stock_sp", ", ".join("%g" % x for x in st.stock_spreader_m), 320))
+        line(self.t('ui.poste_central'), entry("stock_post", ", ".join("%g" % x for x in st.stock_post_m), 320))
+        line(self.t('ui.rollos_de_alambre'), entry("stock_wire", ", ".join("%g" % x for x in st.stock_wire_roll_m), 320))
+        line(self.t('ui.rollos_de_cuerda'), entry("stock_cord", ", ".join("%g" % x for x in st.stock_cord_roll_m), 320))
+        self.sv["cuttable"] = tk.BooleanVar(value=st.spreader_cuttable)
+        f = ctk.CTkFrame(right, fg_color="transparent")
+        f.pack(fill="x", padx=6, pady=2)
+        ctk.CTkCheckBox(f, text=self.t('ui.los_spreaders_son_tubos_que_se_cortan_a_me'),
+                        variable=self.sv["cuttable"]).pack(side="left")
+        self._help(f, "cuttable").pack(side="left", padx=8)
+        bf = ctk.CTkFrame(right, fg_color="transparent")
+        bf.pack(fill="x", padx=6, pady=12)
+        ctk.CTkButton(bf, text=self.t('ui.calcular_dimensiones_iniciales'),
+                      command=self._calc_initial).pack(side="left", padx=4)
+        ctk.CTkButton(bf, text=self.t('ui.cargar_proyecto'),
+                      command=self._load, fg_color="#5b6b78").pack(side="left", padx=4)
+        ctk.CTkButton(bf, text=self.t('ui.guardar_proyecto'),
+                      command=self._save, fg_color="#5b6b78").pack(side="left", padx=4)
+
+    def _add_custom(self) -> None:
+        try:
+            n = self.cb_name.get().strip()
+            lo, hi = float(self.cb_lo.get()), float(self.cb_hi.get())
+            if not n or hi <= lo:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Hexbeam", self.t('ui.banda_no_valida'))
+            return
+        self._read()
+        self.design.bands = [b for b in self.design.bands if b.name != n]
+        self.design.bands.append(Band(n, lo, hi))
+        self.design.bands.sort(key=lambda b: b.f_mid)
+        self._build_ui()
+        self.tabs.set(self.t('ui.diseno'))
+
+    def _browse_nec(self) -> None:
+        p = filedialog.askopenfilename(title="nec2c")
+        if p:
+            self.sv["nec2c"].set(p)
+
+    # ---------------------------------------------------------------- read UI
+    def _floats(self, s: str) -> List[float]:
+        out = []
+        for x in s.replace(";", ",").split(","):
+            x = x.strip()
+            if x:
+                out.append(float(x))
+        return out
+
+    def _read(self) -> Design:
+        """Copy the widgets into self.design (keeps the optimised params).  Every
+        value is parsed first, so an invalid entry leaves the design untouched."""
+        st = self.design.settings
+        self.read_ok = True
+        try:
+            new_bands = None
+            if self.bv:
+                parsed = {name: (float(d["lo"].get()), float(d["hi"].get()),
+                                 float(d["w"].get()), bool(d["a"].get()))
+                          for name, d in self.bv.items()}
+                old = {b.name: b for b in self.design.bands}
+                new_bands = []
+                for name, (lo, hi, w, act) in parsed.items():
+                    b = old.get(name, Band(name, 0, 0))
+                    b.f_lo, b.f_hi, b.weight, b.active = lo, hi, w, act
+                    new_bands.append(b)
+            vals = None
+            if self.sv:
+                num = {k: float(self.sv[k].get()) for k in (
+                    "wire_dia", "rmax", "bow", "pitch", "stackmax", "zstep", "feedgap", "feedh", "finalscale", "swrt",
+                    "endallow", "hub", "fb", "z0")}
+                num["jobs"] = int(float(self.sv["jobs"].get()))
+                stocks = {k: self._floats(self.sv[k].get())
+                          for k in ("stock_sp", "stock_post", "stock_wire", "stock_cord")}
+                vals = (num, stocks)
+        except ValueError:
+            self.read_ok = False
+            messagebox.showerror("Hexbeam", self.t('ui.hay_un_valor_numerico_no_valido'))
+            st.lang = self.lang
+            return self.design
+        if self.sv:
+            self._quality = self.sv["quality"].get()
+            self._warm = bool(self.sv["warm"].get())
+        out_dir = getattr(self, "out_dir", None)
+        if out_dir is not None:
+            self.out_path = out_dir.get()
+        if new_bands is not None:
+            self.design.bands = new_bands
+        if vals:
+            num, stocks = vals
+            if self.sv["wire_preset"].get() != st.wire_preset:
+                st.apply_wire_preset(self.sv["wire_preset"].get())
+            st.wire_dia_mm = num["wire_dia"]
+            st.refl_shape = self.sv["shape"].get()
+            st.rmax_m = num["rmax"]
+            st.bow_c = num["bow"]
+            st.geometry_mode = self.sv["geom"].get()
+            st.stack_pitch_m = num["pitch"]
+            st.stack_max_m = num["stackmax"]
+            st.min_z_step_m = num["zstep"]
+            st.feed_gap_m = num["feedgap"]
+            st.feed_zone_h_m = num["feedh"]
+            st.final_scale = num["finalscale"]
+            st.swr_target = num["swrt"]
+            st.end_allow_m = num["endallow"]
+            st.ground = self.sv["ground"].get()
+            if self.sv["gclass"].get() != st.ground_class:
+                st.apply_ground_class(self.sv["gclass"].get())
+            st.hub_height_m = num["hub"]
+            st.fb_target_db = num["fb"]
+            st.z0 = num["z0"]
+            st.jobs = num["jobs"]
+            st.nec2c = self.sv["nec2c"].get().strip()
+            st.stock_spreader_m = stocks["stock_sp"]
+            st.stock_post_m = stocks["stock_post"]
+            st.stock_wire_roll_m = stocks["stock_wire"]
+            st.stock_cord_roll_m = stocks["stock_cord"]
+            st.spreader_cuttable = bool(self.sv["cuttable"].get())
+            st.fast_ground_search = bool(self.sv["fast_ground"].get())
+        st.lang = self.lang
+        return self.design
+
+    # ------------------------------------------------------------ dims tab
+    def _tab_dims(self, p) -> None:
+        cols = [self.t('ui.banda'), "MHz", "ra (m)", "rr (m)", self.t('ui.punta_m'),
+                self.t('ui.sep_puntas_m'), "z (m)", "dz (m)",
+                self.t('ui.excitado_mitad_m'), self.t('ui.reflector_m')]
+        fr, self.tv_dims = self._tree(p, cols, [60, 70, 80, 80, 80, 100, 70, 70, 130, 110], 7)
+        fr.pack(fill="x", padx=4, pady=4)
+        self.dim_img = ctk.CTkLabel(p, text="")
+        self.dim_img.pack(fill="both", expand=True)
+
+    # ------------------------------------------------------------- run tab
+    def _tab_run(self, p) -> None:
+        bar = ctk.CTkFrame(p, fg_color="transparent")
+        bar.pack(fill="x", pady=4)
+        self.btn_sim = ctk.CTkButton(bar, text=self.t('ui.simular_geometria_actual'),
+                                     command=self._simulate)
+        self.btn_sim.pack(side="left", padx=4)
+        self.btn_opt = ctk.CTkButton(bar, text=self.t('ui.optimizar_dimensiones'),
+                                     command=self._optimise, fg_color="#1f7a8c")
+        self.btn_opt.pack(side="left", padx=4)
+        self.btn_cancel = ctk.CTkButton(bar, text=self.t('ui.cancelar'), command=self.cancel_ev.set,
+                                        fg_color="#c0392b", width=90, state="disabled")
+        self.btn_cancel.pack(side="left", padx=4)
+        self.pb = ctk.CTkProgressBar(bar, width=300)
+        self.pb.set(0)
+        self.pb.pack(side="left", padx=12)
+        self.pb_lbl = ctk.CTkLabel(bar, text="")
+        self.pb_lbl.pack(side="left")
+        cols = [self.t('ui.banda'), self.t('ui.h_swrmin'), self.t('ui.h_swrmax'), self.t('ui.h_bw2'),
+                self.t('ui.gan_dbi'), "F/B dB", self.t('ui.elev'),
+                self.t('ui.z_centro_ohm')]
+        fr, self.tv_res = self._tree(p, cols, [60, 70, 70, 90, 80, 70, 70, 140], 7)
+        fr.pack(fill="x", padx=4, pady=4)
+        self.log = ctk.CTkTextbox(p, height=260)
+        self.log.insert("end", "\n".join(self.log_buf) + ("\n" if self.log_buf else ""))
+        self.log.pack(fill="both", expand=True, padx=4, pady=4)
+
+    # ----------------------------------------------------------- build tab
+    def _tab_build(self, p) -> None:
+        ctk.CTkLabel(p, text=self.t('ui.lista_de_corte_m'),
+                     font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=6)
+        cols = [self.t('ui.banda'), self.t('ui.elemento'), self.t('ui.cant'),
+                "NEC (m)", self.t('ui.corte_m'), self.t('ui.tramos_m')]
+        fr, self.tv_cut = self._tree(p, cols, [60, 200, 50, 90, 90, 330], 8)
+        fr.pack(fill="x", padx=4, pady=4)
+        ctk.CTkLabel(p, text=self.t('ui.elementos_de_soporte'),
+                     font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=6)
+        cols = [self.t('ui.elemento'), self.t('ui.cant'), self.t('ui.largo_m'),
+                self.t('ui.observaciones')]
+        fr, self.tv_sup = self._tree(p, cols, [260, 50, 90, 540], 6)
+        fr.pack(fill="x", padx=4, pady=4)
+        ctk.CTkLabel(p, text=self.t('ui.plan_de_compra'),
+                     font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=6)
+        cols = [self.t('ui.item'), self.t('ui.largo_comercial'),
+                self.t('ui.cant'), self.t('ui.desperdicio'), self.t('ui.cortes_detalle')]
+        fr, self.tv_buy = self._tree(p, cols, [200, 140, 50, 90, 450], 5)
+        fr.pack(fill="x", padx=4, pady=4)
+
+    # ----------------------------------------------------------- plots tab
+    def _tab_plots(self, p) -> None:
+        bar = ctk.CTkFrame(p, fg_color="transparent")
+        bar.pack(fill="x")
+        for key in FIG_TABS:
+            ctk.CTkButton(bar, text=self.t("fig." + key), width=110,
+                          command=lambda k=key: self._show_fig(k)).pack(side="left", padx=3, pady=3)
+        self.plot_scroll = ctk.CTkScrollableFrame(p, fg_color="transparent")
+        self.plot_scroll.pack(fill="both", expand=True)
+        self.plot_lbl = ctk.CTkLabel(self.plot_scroll, text="")
+        self.plot_lbl.pack(fill="both", expand=True)
+
+    def _show_fig(self, key: str, label=None) -> None:
+        if label is None:
+            self.cur_fig = key            # the figure tab; the dimension preview does not change it
+            label = self.plot_lbl
+        path = self.figs.get(key)
+        if not path or not os.path.isfile(path):
+            self._set_label_image(label, None, self.t('ui.aun_no_hay_datos_para_este_grafico'))
+            return
+        im = _open_image(path)
+        if key == "pat":
+            # several bands: stack the continuation files and scroll vertically
+            parts = [im]
+            k = 1
+            while label is not self.dim_img and self.figs.get("%s%d" % (key, k)):
+                parts.append(_open_image(self.figs["%s%d" % (key, k)]))
+                k += 1
+            if len(parts) > 1:
+                W = max(p.size[0] for p in parts)
+                canvas = Image.new("RGB", (W, sum(p.size[1] for p in parts)), "white")
+                y = 0
+                for p_ in parts:
+                    canvas.paste(p_, (0, y))
+                    y += p_.size[1]
+                im = canvas
+        w, h = im.size
+        avail_w = self.winfo_width() / self.scale - 80
+        avail_h = self.winfo_height() / self.scale - (330 if label is self.dim_img else 190)
+        maxw = max(300, min(1500, avail_w))
+        maxh = max(200, min(900, avail_h))
+        if label is not self.dim_img and key in ("pat", "swr", "imp", "pareto"):
+            s = min(maxw / w, 1.4)           # width-limited, scrolls vertically
+        else:
+            s = min(maxw / w, maxh / h)
+        img = ctk.CTkImage(light_image=im, size=(int(w * s), int(h * s)))
+        self._set_label_image(label, img, "")
+
+    @staticmethod
+    def _set_label_image(label, img, text: str) -> None:
+        """Show ``img`` (a CTkImage, or None for text only) on a CTkLabel.
+
+        CTkLabel.configure(image=None) leaves the old PhotoImage name on the inner
+        tk label; once that image is garbage collected every later configure fails
+        with 'image "pyimageN" does not exist'. The inner label is cleared first and
+        the CTkImage is kept referenced for as long as it is displayed."""
+        inner = getattr(label, "_label", None)
+        if inner is not None:
+            inner.configure(image="")
+        label._image = None
+        label.configure(image=img, text=text)
+        label._hex_img = img
+
+    # -------------------------------------------------------------- 3-D tab
+    def _tab_3d(self, p) -> None:
+        bar = ctk.CTkFrame(p, fg_color="transparent")
+        bar.pack(fill="x")
+        ctk.CTkLabel(bar, text=self.t("ui.band")).pack(side="left", padx=(6, 4))
+        names = [b.name for b in self.design.active_bands()] or ["-"]
+        if self.band3d not in names:
+            self.band3d = names[0]
+        self.band3d_var = tk.StringVar(value=self.band3d)
+        ctk.CTkOptionMenu(bar, values=names, variable=self.band3d_var, width=90,
+                          command=lambda _v: self._draw3d()).pack(side="left")
+        self._help(bar, "view3d_band").pack(side="left", padx=8)
+        self.mode3d_names = {self.t("ui.view3d_antenna"): "antenna", self.t("ui.view3d_pattern"): "pattern"}
+        self.mode3d_var = tk.StringVar(value=self.t("ui.view3d_antenna"))
+        ctk.CTkSegmentedButton(bar, values=list(self.mode3d_names), variable=self.mode3d_var,
+                               command=lambda _v: self._draw3d(True)).pack(side="left", padx=6)
+        bar2 = ctk.CTkFrame(p, fg_color="transparent")
+        bar2.pack(fill="x")
+        for key in ("iso", "top", "front", "side"):
+            ctk.CTkButton(bar2, text=self.t("ui.view3d_" + key), width=84, fg_color="#5b6b78",
+                          command=lambda k=key: self._view3d_preset(k)).pack(side="left", padx=3, pady=2)
+        ctk.CTkButton(bar2, text=self.t("ui.view3d_reset"), width=110, fg_color="#1f7a8c",
+                      command=lambda: self._view3d_preset("iso")).pack(side="left", padx=3)
+        ctk.CTkLabel(bar2, text=self.t("ui.view3d_hint"), text_color="#5b6b78").pack(side="left", padx=10)
+        self.fig3d = Figure(figsize=(7.5, 5.2), dpi=int(100 * self.scale), facecolor=PAPER)
+        self.canvas3d = FigureCanvasTkAgg(self.fig3d, master=p)
+        self.canvas3d.get_tk_widget().pack(fill="both", expand=True, padx=4, pady=4)
+        self.canvas3d.mpl_connect("scroll_event", self._scroll3d)
+        self._draw3d(True)
+
+    def _scroll3d(self, event) -> None:
+        """Mouse wheel: zoom the 3-D view."""
+        axes = self.fig3d.axes
+        if not axes or not hasattr(axes[0], "get_box_aspect"):
+            return
+        self.zoom3d = min(4.0, max(0.4, self.zoom3d * (1.1 if event.step > 0 else 1 / 1.1)))
+        axes[0].set_box_aspect(axes[0].get_box_aspect(), zoom=self.zoom3d)
+        self.canvas3d.draw_idle()
+
+    def _view3d_preset(self, key: str) -> None:
+        self.view3d, self.zoom3d = key, 1.0
+        self._draw3d(True)
+
+    def _draw3d(self, keep_view: bool = False) -> None:
+        """Redraw the 3-D tab: the constructed antenna or the radiation pattern of the band.
+        The camera the user set with the mouse is kept unless a preset is chosen."""
+        self.band3d = self.band3d_var.get()
+        old = self.fig3d.axes[0] if self.fig3d.axes and hasattr(self.fig3d.axes[0], "elev") else None
+        cam = (old.elev, old.azim) if old is not None and not keep_view else None
+        self.fig3d.clear()
+        antenna = self.mode3d_names.get(self.mode3d_var.get(), "antenna") == "antenna"
+        ev = self.result.evals.get(self.band3d) if self.result else None
+        dn = dense_pattern(ev.pattern, 1.0) if ev and ev.pattern else None
+        if antenna:
+            if not (self.build and self.design.params):
+                self.fig3d.text(0.5, 0.5, self.t("ui.view3d_no_antenna"), ha="center")
+            else:
+                ax = self.fig3d.add_subplot(111, projection="3d")
+                draw_antenna3d(ax, self.design, self.build, self.lang, self.view3d)
+                if cam:
+                    ax.view_init(elev=cam[0], azim=cam[1])
+                ax.set_box_aspect(ax.get_box_aspect(), zoom=self.zoom3d)
+                self.fig3d.subplots_adjust(left=0.0, right=1.0, top=1.0, bottom=0.0)
+        elif dn is None:
+            self.fig3d.text(0.5, 0.5, self.t("ui.aun_no_hay_datos_para_este_grafico"), ha="center")
+        else:
+            ax = self.fig3d.add_subplot(111, projection="3d")
+            m = draw_pattern3d(ax, dn, self.design.settings.ground == "real", self.lang,
+                               "%s   %.1f dBi   F/B %.1f dB" % (self.band3d, ev.gain_dbi, ev.fb_db),
+                               step=3)
+            cb = self.fig3d.colorbar(m, ax=ax, shrink=0.6, pad=0.02, aspect=20)
+            cb.set_label("dBi", fontsize=8)
+            self.fig3d.subplots_adjust(left=0.0, right=0.95, top=0.95, bottom=0.0)
+        self.canvas3d.draw_idle()
+
+    # ---------------------------------------------------------- export tab
+    def _tab_export(self, p) -> None:
+        ctk.CTkLabel(p, text=self.t('ui.informe_final_pdf_lista_de_corte_deck_nec_'),
+                     font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=6, pady=6)
+        f = ctk.CTkFrame(p, fg_color="transparent")
+        f.pack(fill="x", padx=6)
+        self.out_dir = tk.StringVar(value=self.out_path)
+        ctk.CTkEntry(f, textvariable=self.out_dir, width=520).pack(side="left")
+        self._help(f, "outdir").pack(side="left", padx=(6, 0))
+        ctk.CTkButton(f, text="...", width=36, command=self._browse_out).pack(side="left", padx=4)
+        ctk.CTkButton(f, text=self.t('ui.generar_informe'),
+                      command=self._export, fg_color="#1f7a8c").pack(side="left", padx=8)
+        ctk.CTkButton(f, text=self.t('ui.abrir_carpeta'),
+                      command=self._open_out, fg_color="#5b6b78").pack(side="left")
+        self.exp_log = ctk.CTkTextbox(p, height=380)
+        self.exp_log.pack(fill="both", expand=True, padx=6, pady=8)
+
+    def _browse_out(self) -> None:
+        d = filedialog.askdirectory()
+        if d:
+            self.out_dir.set(d)
+
+    def _open_out(self) -> None:
+        d = self.out_dir.get()
+        if not os.path.isdir(d):
+            return
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(d)  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", d])
+            else:
+                subprocess.Popen(["xdg-open", d])
+        except OSError:
+            pass
+
+    # -------------------------------------------------------------- actions
+    def _say(self, msg: str, box=None) -> None:
+        if box is None:
+            msg = "%s %s" % (self.eta.stamp(), msg)
+            self.log_buf.append(msg)
+            box = self.log
+        box.insert("end", msg + "\n")
+        box.see("end")
+
+    def _busy(self) -> bool:
+        return bool(self.worker and self.worker.is_alive())
+
+    def _calc_initial(self) -> None:
+        if self._busy():
+            return
+        d = self._read()
+        if not self.read_ok:
+            return
+        if not d.active_bands():
+            messagebox.showerror("Hexbeam", self.t('ui.seleccione_al_menos_una_banda'))
+            return
+        d.params = initial_params(d)
+        self.result = None
+        self.figs = {}
+        self._refresh_all()
+        self.tabs.set(self.t('ui.dimensiones'))
+        self.status.configure(text=self.t('ui.dimensiones_iniciales_calculadas_plantilla'))
+
+    def _check_ready(self) -> bool:
+        if self._busy():
+            return False
+        d = self._read()
+        if not self.read_ok:
+            return False
+        errs = validate_settings(d)
+        if errs:
+            messagebox.showerror("Hexbeam", "\n".join(
+                self.t(k) % a if a else self.t(k) for k, a in errs))
+            return False
+        if not find_nec2c(d.settings.nec2c):
+            messagebox.showerror("nec2c", self.t('ui.no_se_encontro_nec2c_instalelo_apt_install'))
+            return False
+        return True
+
+    def _set_busy(self, busy: bool) -> None:
+        st = "disabled" if busy else "normal"
+        self.btn_sim.configure(state=st)
+        self.btn_opt.configure(state=st)
+        self.btn_cancel.configure(state="normal" if busy else "disabled")
+        # the language and scale menus rebuild the whole UI: not while a worker runs
+        self.lang_menu.configure(state=st)
+        self.scale_menu.configure(state=st)
+
+    def _simulate(self) -> None:
+        if not self._check_ready():
+            return
+        d = copy.deepcopy(self.design)
+        if not d.params or any(b.name not in d.params for b in d.active_bands()):
+            d.params = initial_params(d)
+        bad = validate_geometry(d)
+        if bad:
+            messagebox.showerror("Hexbeam", self.t("opt.err_geom") % (bad[0],))
+            return
+        self.cancel_ev.clear()
+        self._t_start = time.time()
+        self.eta = EtaClock(self._t_start)
+        self._set_busy(True)
+        self.log.delete("1.0", "end")
+        self.log_buf.clear()
+        self._say(self.t('ui.simulando_la_geometria_actual'))
+
+        def work():
+            try:
+                res = simulate_current(d, lambda k, fr, m: self.q.put((k, fr, m)))
+                self.q.put(("done", res))
+            except Exception as e:  # noqa: BLE001
+                self.q.put(("error", str(e)))
+
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
+    def _optimise(self) -> None:
+        if not self._check_ready():
+            return
+        d = copy.deepcopy(self.design)
+        warm = bool(self.sv["warm"].get()) and all(b.name in d.params for b in d.active_bands())
+        if not warm:
+            d.params = initial_params(d)
+        bad = validate_geometry(d) if d.params else []
+        if bad:
+            messagebox.showerror("Hexbeam", self.t("opt.err_geom") % (bad[0],))
+            return
+        self.cancel_ev.clear()
+        self._t_start = time.time()
+        self.eta = EtaClock(self._t_start)
+        self._set_busy(True)
+        self.log.delete("1.0", "end")
+        self.log_buf.clear()
+        q = self.sv["quality"].get()
+        self._say(self.t('ui.optimizando_calidad_s_puede_tardar_varios_') % q)
+
+        def cb(kind, frac, msg):
+            self.q.put((kind, frac, msg))
+
+        start_params = copy.deepcopy(d.params)
+
+        def work():
+            try:
+                res = optimise(d, q, cb, self.cancel_ev, warm)
+                self.q.put(("done", res))
+            except Exception as e:  # noqa: BLE001
+                # a failure after the search (the final sweep) still leaves the optimised dimensions in ``d``
+                self.q.put(("error", str(e), d if d.params and d.params != start_params else None))
+
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
+    def _poll(self) -> None:
+        try:
+            while True:
+                item = self.q.get_nowait()
+                k = item[0]
+                if k == "log":
+                    self._say(item[2])
+                elif k == "progress":
+                    self.eta.note(item[1])
+                    self.pb.set(item[1])
+                    self.pb_lbl.configure(text="%s  ETA %s" % (item[2], self.eta.remaining()))
+                    if item[2] and item[2] != self._last_prog:
+                        self._last_prog = item[2]
+                        self._say("%3d%%  %s" % (round(100 * item[1]), item[2]))
+                elif k == "tick":
+                    self.eta.note(item[1])
+                    self.pb.set(item[1])
+                    self.pb_lbl.configure(text="%s  ETA %s" % (item[2], self.eta.remaining()))
+                elif k == "done":
+                    self._finish(item[1])
+                elif k == "error":
+                    self._set_busy(False)
+                    text = item[1]
+                    if len(item) > 2 and item[2] is not None:
+                        self.design, self.result, self.figs = item[2], None, {}
+                        self._refresh_all()
+                        text = "%s\n\n%s" % (text, self.t('ui.dims_kept'))
+                    messagebox.showerror("Hexbeam", text)
+                elif k == "export_done":
+                    self._say(item[1], self.exp_log)
+                    self.status.configure(text=self.t('ui.informe_generado'))
+                elif k == "export_log":
+                    self._say(item[1], self.exp_log)
+        except queue.Empty:
+            pass
+        self.after(150, self._poll)
+
+    def _finish(self, res: OptResult) -> None:
+        self.design = res.design         # the worker's copy: optimised dimensions included
+        self.result = res
+        if not res.elapsed:
+            res.elapsed = time.time() - getattr(self, "_t_start", time.time())
+        self._set_busy(False)
+        self.pb.set(1.0)
+        self.build = make_build(self.design, self.lang)
+        try:
+            self.figs = make_figures(self.design, res, self.build, self.fig_dir, self.lang)
+        except Exception as e:  # noqa: BLE001
+            self._say("figures: %s" % e)
+        self._refresh_all()
+        self.status.configure(text=self.t('ui.calculo_terminado_d_simulaciones_0f_s') % (res.n_sims, res.elapsed)
+                              if res.n_sims else self.t('ui.simulacion_terminada_en_0f_s') % res.elapsed)
+        bad = [c.band for c in res.conv if not c.ok]
+        if bad:
+            self.status.configure(text=self.t('ui.conv_warn') % ", ".join(bad),
+                                  text_color="#b00020")
+        else:
+            self.status.configure(text_color="#34495e")
+        self._say(self.t('ui.terminado'))
+
+    def _export(self) -> None:
+        if not self.result:
+            messagebox.showinfo("Hexbeam", self.t('ui.primero_simule_u_optimice'))
+            return
+        self._read()
+        if not self.read_ok:
+            return
+        out = self.out_dir.get()
+        self.exp_log.delete("1.0", "end")
+        d, r = copy.deepcopy((self.design, self.result))
+        lang = self.lang
+
+        def work():
+            try:
+                f = export_all(d, r, out, lang, lambda k, fr, m: self.q.put(("export_log", m)))
+                lines = ["%s: %s" % (k, f[k]) for k in ("pdf", "txt", "csv", "nec", "json") if k in f]
+                self.q.put(("export_done", "\n".join(lines)))
+            except Exception as e:  # noqa: BLE001
+                self.q.put(("export_log", "ERROR: %s" % e))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _save(self) -> None:
+        self._read()
+        if not self.read_ok:
+            return
+        p = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON", "*.json")])
+        if p:
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(self.design.to_json())
+
+    def _load(self) -> None:
+        if self._busy():
+            return
+        p = filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
+        if not p:
+            return
+        try:
+            with open(p, "r", encoding="utf-8") as fh:
+                loaded = Design.from_json(fh.read())
+        except (OSError, ValueError, TypeError) as e:
+            messagebox.showerror("Hexbeam", "%s\n%s" % (self.t('ui.proyecto_no_valido'), e))
+            return
+        self.design = loaded
+        if not self.design.settings.nec2c:
+            self.design.settings.nec2c = find_nec2c("")
+        self.result = None
+        self.figs = {}
+        self._build_ui()
+
+    # ------------------------------------------------------------- refresh
+    def _refresh_all(self) -> None:
+        d = self.design
+        bands = [b for b in d.active_bands() if b.name in d.params]
+        self.build = make_build(d, self.lang) if bands else None
+        rows = []
+        if self.build:
+            for bb in self.build.bands:
+                rows.append((bb.name, "%.3f" % bb.f_mid, "%.3f" % bb.ra, "%.3f" % bb.rr, "%.3f" % bb.yt_d,
+                             "%.3f" % bb.gap, "%.3f" % bb.z, "%.3f" % bb.dz if bb.dz > 0 else "-",
+                             "%.3f" % bb.driver_half_cut,
+                             "%.3f" % bb.refl_cut))
+        self._fill(self.tv_dims, rows)
+        if self.build:
+            try:
+                self.figs["top"] = fig_top_view(d, self.build, os.path.join(self.fig_dir, "hexbeam_top.png"), self.lang)
+                self.figs["side"] = fig_side_view(d, self.build, os.path.join(self.fig_dir, "hexbeam_side.png"), self.lang)
+            except Exception as e:  # noqa: BLE001
+                self.status.configure(text="plot: %s" % e)
+            self._show_fig("top", self.dim_img)
+        rows = []
+        if self.result:
+            for b in d.active_bands():
+                ev = self.result.evals.get(b.name)
+                if ev and ev.freqs:
+                    z = ev.z_mid
+                    rows.append((b.name, "%.2f" % ev.swr_min, "%.2f" % ev.swr_max,
+                                 "%.3f" % bandwidth_swr2(ev, b.f_lo, b.f_hi), "%.2f" % ev.gain_dbi,
+                                 "%.1f" % ev.fb_db, "%.0f" % ev.takeoff_deg,
+                                 "%.1f %+.1fj" % (z.real, z.imag)))
+        self._fill(self.tv_res, rows)
+        cut, sup, buy = [], [], []
+        if self.build:
+            for bb in self.build.bands:
+                cut.append((bb.name, self.t('ui.mitad_excitada'), 2, "%.3f" % bb.driver_half_nec,
+                            "%.3f" % bb.driver_half_cut, " + ".join("%.3f" % x for x in bb.driver_legs)))
+                cut.append((bb.name, self.t('bld.reflector'), 1, "%.3f" % bb.refl_nec, "%.3f" % bb.refl_cut,
+                            " + ".join("%.3f" % x for x in bb.refl_legs)))
+                cut.append((bb.name, self.t('ui.cuerda_separadora_de_puntas'), 2, "-",
+                            "%.3f" % (bb.spacer_len + 0.06), ""))
+            for j in self.build.jumpers:
+                cut.append(("%s-%s" % (j.lower, j.upper), self.t('bld.jumper'), 2,
+                            "%.3f" % j.length, "%.3f" % j.cut, ""))
+            for it in self.build.items:
+                if it.kind != "spacer":
+                    sup.append((it.name, it.qty, "%.3f" % it.length, it.note))
+            for pl in self.build.purchase:
+                buy.append((pl.item, pl.stock, pl.qty, "%.1f" % pl.waste_pct, pl.cuts))
+        self._fill(self.tv_cut, cut)
+        self._fill(self.tv_sup, sup)
+        self._fill(self.tv_buy, buy)
+        self._show_fig(self.cur_fig)
+        self._draw3d()
+
+
+def launch() -> None:
+    App().mainloop()
+
+
+if __name__ == "__main__":
+    launch()

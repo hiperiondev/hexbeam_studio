@@ -1,0 +1,632 @@
+# -*- coding: utf-8 -*-
+# Hexbeam Studio - calculation, nec2c simulation, optimisation and build plan for multiband hexbeams.
+# Copyright (C) 2026 Emiliano Gonzalez - LU3VEA
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Italian texts for Hexbeam Studio.
+
+STRINGS: UI and report texts by key. HELP: tooltip texts (max 1024 chars each).
+To add a language copy this file as lang_xx.py (xx = ISO code) and translate the values.
+"""
+
+NAME = "Italiano"
+
+STRINGS = {
+    "bld.cord": "Cordino di sostegno dalla cima del palo allo spreader",
+    "bld.cord_note": "fissato al %.0f %% del raggio (%.2f m dal palo), include 0.30 m di nodi",
+    "bld.csv_band": "banda",
+    "bld.csv_item": "elemento",
+    "bld.csv_note": "nota",
+    "bld.csv_qty": "qtà",
+    "bld.driven_half": "Metà dell'elemento alimentato",
+    "bld.hw_choke": "Choke di modo comune nel punto di alimentazione",
+    "bld.hw_choke_note": "circa 2.5 m di coassiale avvolti in 7 spire coprono 20-10 m, 3 m per 40-10 m",
+    "bld.hw_guides": "Guidafili / clip sugli spreader",
+    "bld.hw_guides_note": "uno per ogni punto di fissaggio del filo",
+    "bld.hw_hub": "Piastra del mozzo (esagonale) per sei spreader",
+    "bld.hw_hub_note": "radice dello spreader spostata di %.0f mm dall'asse del palo",
+    "bld.hw_terminals": "Capicorda ad anello / fascette alle estremità dei fili",
+    "bld.hw_terminals_note": "2 metà alimentate x 2 estremità + 2 estremità del riflettore per banda",
+    "bld.hw_ubolts": "Staffe a U o fascette stringitubo per gli spreader",
+    "bld.hw_ubolts_note": "2 per spreader",
+    "bld.joined": "%.2f m (x%d giuntati)",
+    "bld.jumper": "Ponticello del bus di alimentazione",
+    "bld.jumper_note": "filo verticale tra punti di alimentazione adiacenti, lunghezza NEC %.3f m",
+    "bld.legs": "tratti %s m",
+    "bld.needs_joint": "ogni pezzo richiede una giunzione: %.2f m",
+    "bld.note_ins": "Fattore di isolamento applicato alle lunghezze di taglio: %.3f (%s).",
+    "bld.note_marks": "I segni sugli spreader sono misurati dall'estremità INTERNA del tubo (quella dentro "
+                      "il morsetto del mozzo).",
+    "bld.note_planes": "I valori «standoff» indicano l'altezza di ogni filo sopra (+) o sotto (-) lo spreader "
+                       "arcuato nel suo punto di fissaggio. Gli elementi alimentati di tutte le bande sono "
+                       "collegati in parallelo tramite i ponticelli verticali del bus di alimentazione della "
+                       "lista di taglio; i riflettori sono flottanti.",
+    "bld.note_trim": "Le dimensioni derivano da un modello NEC-2 della struttura completa (tutte le bande, "
+                     "fili nudi, bus di alimentazione incluso). Le antenne reali richiedono una taratura "
+                     "finale (tipicamente 1-2 %) con un analizzatore d'antenna.",
+    "bld.one_per_bar": "1 pezzo da %.3f m per barra",
+    "bld.p_cord": "Cordino (Kevlar / dacron / poliestere)",
+    "bld.p_cord_note": "%.1f m necessari (+10 %% di scorta): sostegno %.1f m, perimetro %.1f m, distanziatori "
+                       "%.1f m",
+    "bld.p_post": "Palo centrale",
+    "bld.p_spreaders": "Spreader",
+    "bld.p_wire": "Filo dell'elemento %.1f mm",
+    "bld.p_wire_note": "%.1f m di tagli + 3 %% di scorta",
+    "bld.perimeter": "Cordino perimetrale tra le punte degli spreader",
+    "bld.perimeter_note": "lato dell'esagono = raggio esterno + 0.25 m di nodi",
+    "bld.post": "Palo centrale (tubo di alluminio)",
+    "bld.post_note": "0.20 m sotto la piastra del mozzo, parte superiore %.2f m sopra di essa",
+    "bld.reflector": "Riflettore",
+    "bld.roll": "rotolo da %.0f m",
+    "bld.spacer": "Cordino distanziatore delle punte",
+    "bld.spacer_note": "da punta a punta %.3f m + 0.06 m di nodi",
+    "bld.spreader": "Spreader (braccio in fibra di vetro)",
+    "bld.spreader_note": "lunghezza con %.2f m dentro il morsetto del mozzo e %.2f m oltre il filo più esterno",
+    "cli.bad_band": "Banda/e sconosciuta/e: %s. Bande note: %s",
+    "cli.bad_custom": 'Valore --custom-band "%s" non valido (atteso NOME:FLO:FHI)',
+    "cli.bands_ignored": "--bands e --custom-band vengono ignorati con --load (si usano le bande del progetto)",
+    "cli.done": "fatto: %s",
+    "cli.figures": "figure...",
+    "cli.load_failed": "Impossibile caricare %s: %s",
+    "cli.no_nec": "nec2c non trovato. Installarlo (apt install nec2c) oppure indicare --nec2c PERCORSO.",
+    "cli.pdf": "PDF...",
+    "cli.pdf_failed": "PDF non riuscito: %s",
+    "cli.pdf_missing": "PDF non scritto (reportlab è installato? pip install reportlab)",
+    "fig.imp": "Impedenza",
+    "fig.pareto": "Pareto",
+    "fig.pat": "Diagrammi",
+    "fig.side": "Vista laterale",
+    "fig.swr": "ROS",
+    "fig.top": "Vista dall'alto",
+    "opt.cancelled": "Annullato dall'utente",
+    "opt.err_geom": "Geometria non valida: %s",
+    "opt.err_nec": "nec2c non trovato",
+    "opt.err_sim": "Simulazione non riuscita: %s",
+    "opt.gclass.Average": "Media",
+    "opt.gclass.Good": "Buona",
+    "opt.gclass.Poor": "Scarsa",
+    "opt.gclass.Sea water": "Acqua di mare",
+    "opt.geom.conformal": "Conforme (i fili seguono gli spreader)",
+    "opt.geom.flat": "Piana (un piano per banda)",
+    "opt.ground.free": "Spazio libero",
+    "opt.ground.real": "Terreno reale",
+    "opt.l_bound": "Banda %s: %s è al suo limite %s",
+    "opt.l_bound_hint": "Suggerimento: l'ottimo è limitato dal raggio massimo; provare un raggio massimo di "
+                        "%.3f m con partenza a caldo",
+    "opt.l_conv": "Verifica di convergenza della segmentazione",
+    "opt.l_conv_warn": "La banda %s NON è convergente con la segmentazione (dZ %.1f %%, variazione ROS %.2f): "
+                       "considerare il risultato approssimato",
+    "opt.l_final": "Scansione finale della struttura completa",
+    "opt.l_global": "Banda %s: punteggio %.3f  ra=%.3f rr=%.3f yt=%.3f gap=%.3f dz=%.3f",
+    "opt.l_ground": "Terreno reale: %s, mozzo a %.1f m",
+    "opt.l_joint": "Fase %s %s: punteggio %.3f -> %.3f  ra=%.3f rr=%.3f yt=%.3f gap=%.3f dz=%.3f",
+    "opt.l_start": "Simulazione di %d bande con %d processi paralleli",
+    "opt.l_sweep": "Banda %s: %.3f-%.3f MHz, %d + %d frequenze",
+    "opt.l_warm": "Partenza a caldo dalle dimensioni attuali",
+    "opt.lower": "inferiore",
+    "opt.p_conv": "Verifica di convergenza",
+    "opt.p_done": "Completato",
+    "opt.p_final": "Scansione finale e verifica di convergenza",
+    "opt.p_global": "Banda %s: ricerca globale (%d candidati)",
+    "opt.p_joint": "Fase %s: regolazione di %s",
+    "opt.p_refine": "Banda %s: affinamento %d/%d",
+    "opt.p_sweep": "Scansione",
+    "opt.quality.fast": "Rapida",
+    "opt.quality.normal": "Normale",
+    "opt.quality.thorough": "Approfondita",
+    "opt.shape.U": "U (larga banda)",
+    "opt.shape.W": "W (classica)",
+    "opt.upper": "superiore",
+    "opt.wire.Aluminium": "Alluminio",
+    "opt.wire.Copper bare": "Rame nudo",
+    "opt.wire.Copper, thick PVC / PE": "Rame, PVC / PE spesso",
+    "opt.wire.Copper, thin PVC": "Rame, PVC sottile",
+    "opt.wire.Copper-clad steel (CCS)": "Acciaio ramato (CCS)",
+    "opt.wire.Stainless steel": "Acciaio inox",
+    "plt.elev": "elev.",
+    "plt.front": "fronte",
+    "plt.in_segment": "ROS nel segmento min/max:",
+    "plt.post": "Palo",
+    "plt.side_sub": "Spreader arcuati (z = %.2f·r²), fili delle bande e palo centrale; altezza totale del "
+                    "palo %.2f m",
+    "plt.side_title": "Vista laterale",
+    "plt.vswr": "ROS",
+    "rep.10_notas_de_ajuste_y_referencias": "10. Note di taratura e riferimenti",
+    "rep.1_rendimiento_simulado_por_banda": "1. Prestazioni simulate per banda",
+    "rep.2_dimensiones_completas_del_elemento_radia": "2. Dimensioni complete dell'elemento radiante",
+    "rep.3_lista_de_corte_del_alambre_y_cuerdas_de_": "3. Lista di taglio del filo e dei cordini delle punte",
+    "rep.4_marcas_sobre_los_spreaders": "4. Segni sugli spreader",
+    "rep.5_elementos_de_soporte_y_compra": "5. Elementi di supporto e acquisti",
+    "rep.6_planos_por_banda_cotas_en_metros": "6. Disegni per banda (quote in metri)",
+    "rep.7_impedancia_y_diagramas_de_radiacion": "7. Impedenza e diagrammi di radiazione",
+    "rep.8_busqueda_de_dimensiones_frente_de_pareto": "8. Ricerca delle dimensioni (fronte di Pareto)",
+    "rep.9_verificacion_de_convergencia_de_la_segme": "9. Verifica di convergenza della segmentazione",
+    "rep.alambre_total_cortes": "Filo totale (tagli)",
+    "rep.alambre_total_de_corte_1f_m_marque_el_cent": "Filo totale da tagliare: <b>%.1f m</b>. Segnare con del "
+                                                      "nastro il centro del riflettore e ogni punto di vertice "
+                                                      "prima del montaggio; tendere gli elementi fino a "
+                                                      "renderli rettilinei tra i punti di fissaggio.",
+    "rep.alimentacion": "punto di alimentazione",
+    "rep.altura_m": "Altezza (m)",
+    "rep.alturas_de_los_puntos_de_alimentacion_sobr": "Altezze dei punti di alimentazione sopra la piastra "
+                                                      "del mozzo",
+    "rep.antena_hexbeam_multibanda": "Antenna Hexbeam multibanda",
+    "rep.azimut": "azimut",
+    "rep.band_heading": "%s  -  da %.3f a %.3f MHz",
+    "rep.bandas": "Bande",
+    "rep.bounds": "Parametri su un limite di ricerca",
+    "rep.bw_vswr_lt_2_mhz": "BW ROS&lt;2 nel segmento (MHz)",
+    "rep.cada_punto_es_una_geometria_simulada_con_n": "Ogni punto è una geometria simulata con nec2c. I cerchi "
+                                                      "rossi sono candidati non dominati (ROS medio più basso, "
+                                                      "F/B e guadagno più alti); la stella è il progetto "
+                                                      "finale.",
+    "rep.centro_poste": "centro palo",
+    "rep.conv_warn": "ATTENZIONE: almeno una banda non è convergente con la segmentazione, quindi la sua "
+                     "impedenza e la sua risonanza dipendono dalla mesh. Aumentare la scala finale della mesh "
+                     "(per esempio a 3) e ottimizzare di nuovo con partenza a caldo, oppure confermare con un "
+                     "secondo risolutore, e tarare l'antenna sul posto.",
+    "rep.cuerda_separadora_de_puntas": "Cordino distanziatore delle punte ",
+    "rep.desde_la_base_del_poste_m": "Dalla base del palo (m)",
+    "rep.desperdicio": "Scarto",
+    "rep.detalle": "Dettaglio",
+    "rep.diseno_final": "progetto finale",
+    "rep.distancias_medidas_a_lo_largo_del_spreader": "Distanze lungo lo spreader dalla sua estremità INTERNA "
+                                                      "(quella dentro il morsetto del mozzo). «Standoff» è la "
+                                                      "differenza di altezza tra il filo e lo spreader "
+                                                      "arcuato nel punto di fissaggio: positivo = il filo "
+                                                      "passa sopra lo spreader, negativo = sotto (usare un "
+                                                      "cordino corto o un distanziatore di quella "
+                                                      "lunghezza).",
+    "rep.el_plano_de_tierra_la_altura_y_los_objetos": "Il terreno, l'altezza e gli oggetti vicini spostano la "
+                                                      "risonanza; la simulazione usa l'ambiente indicato "
+                                                      "nella sezione di panoramica.",
+    "rep.el_vswr_se_calcula_respecto_de_0f_ohm_dire": "Il ROS è riferito a %.0f ohm direttamente nel punto di "
+                                                      "alimentazione comune (tutti gli elementi alimentati "
+                                                      "collegati in parallelo sul palo centrale). Guadagno, "
+                                                      "angolo di partenza e F/B sono dati al centro del "
+                                                      "segmento; il picco è interpolato tra i campioni del "
+                                                      "diagramma. F/B è la media, sulle elevazioni entro 10 "
+                                                      "gradi dall'angolo di partenza, del lobo principale di "
+                                                      "ogni taglio di elevazione rispetto alla direzione "
+                                                      "opposta; il peggior F/R è il caso peggiore entro +-60 "
+                                                      "gradi dal retro a qualsiasi elevazione.",
+    "rep.elev": "TOA (°)",
+    "rep.elevacion": "elevazione",
+    "rep.engine_text": "nec2c (NEC-2, metodo dei momenti), %.0f seg/lambda x %.1f, %d simulazioni",
+    "rep.entorno_simulado": "Ambiente simulato",
+    "rep.espacio_libre": "spazio libero",
+    "rep.estado": "Stato",
+    "rep.excitado": "Alimentato ",
+    "rep.excitado_cada_mitad": "alimentato (ogni metà)",
+    "rep.excitado_total_por_mitad": "Alimentato: totale per metà",
+    "rep.f_r_peor_db": "peggior F/R (dB)",
+    "rep.frente": "fronte",
+    "rep.frente_de_pareto": "Fronte di Pareto",
+    "rep.gan_dbi": "Guadagno (dBi)",
+    "rep.h_dv": "dROS",
+    "rep.h_dz": "dZ %",
+    "rep.h_swr_minmax": "ROS min/max",
+    "rep.h_vswr": "ROS",
+    "rep.herrajes_y_varios": "Minuteria e varie",
+    "rep.informe_de_diseno_simulacion_y_construccio": "Rapporto di progetto, simulazione e costruzione",
+    "rep.la_otra_mitad_del_excitado_s5_s6_es_la_ima": "L'altra metà dell'elemento alimentato (S5/S6) è "
+                                                      "l'immagine speculare: stessi valori con il segno di Y "
+                                                      "invertito. Il punto di alimentazione si trova a Y = "
+                                                      "+-%.0f mm dall'asse del palo.",
+    "rep.largo_de_cada_spreader": "Lunghezza dello spreader",
+    "rep.largo_de_corte_m": "Lunghezza di taglio (m)",
+    "rep.largo_de_corte_mm": "Lunghezza di taglio (mm)",
+    "rep.largo_mm": "Lunghezza (mm)",
+    "rep.largo_nec_m": "NEC (m)",
+    "rep.largo_nec_m_2": "Lunghezza NEC (m)",
+    "rep.las_bandas_cercanas_12_m_y_10_m_17_m_y_15_": "Le bande vicine (12 m e 10 m, 17 m e 15 m) "
+                                                      "interagiscono: tarare prima la banda più bassa (la più "
+                                                      "esterna), poi quelle più alte.",
+    "rep.limits": "Non modellati: la linea di alimentazione, eventuali balun o choke, il dielettrico di "
+                  "spreader e cordini, e gli oggetti vicini. I fili simulati sono le lunghezze elettriche: "
+                  "lunghezza di taglio = lunghezza NEC x fattore di isolamento + 2 x margine di estremità, "
+                  "dove i margini si avvolgono attorno ai terminali e sono elettricamente inattivi.",
+    "rep.material": "Materiale",
+    "rep.material_fmt": "%s, %.1f mm, sigma %.2e S/m, fattore di isolamento %.3f",
+    "rep.mida_con_un_analizador_de_antena_en_el_con": "Misurare con un analizzatore d'antenna sul connettore "
+                                                     "del choke installato e all'altezza di esercizio; "
+                                                     "accorciare o allungare tutti gli elementi di una banda "
+                                                     "nella stessa proporzione.",
+    "rep.motor": "Motore",
+    "rep.pagina": "Pagina",
+    "rep.plan_de_compra_largos_comerciales_configur": "Piano di acquisto (lunghezze commerciali configurate)",
+    "rep.plan_de_cortes": "Piano di taglio",
+    "rep.punta_a_punta_3f_0_06_de_nudos": "da punta a punta %.3f + 0.06 di nodi",
+    "rep.punta_a_punta_3f_m_nudos": "da punta a punta %.3f m + nodi",
+    "rep.punta_s2": "punta (S2)",
+    "rep.punta_s5": "punta (S5)",
+    "rep.punto": "Punto",
+    "rep.radio_de_giro": "Raggio di rotazione",
+    "rep.reflector": "riflettore",
+    "rep.reflector_2": "Riflettore",
+    "rep.reflector_3": "Riflettore ",
+    "rep.reflector_total": "Riflettore: totale",
+    "rep.refs": "Rif.: G3TXQ, 'Broadband Hexbeam' (AntennaX, 2007); N1HXA, Hexbeam (Communications Quarterly, "
+                "1996); note sull'hexbeam di W1GQL; antenna a W riflessa di DL7IO; NEC-2 (Burke e Poggio, "
+                "LLNL).",
+    "rep.revisar": "VERIFICARE",
+    "rep.rodilla_s3": "ginocchio (S3)",
+    "rep.rodilla_s4": "ginocchio (S4)",
+    "rep.roe_medio": "ROS medio",
+    "rep.s1_s6_30_vertice_excitado": "S1/S6 (+-30°): vertice alimentato",
+    "rep.s2_s5_90_punta_excitado": "S2/S5 (+-90°): punta alimentata",
+    "rep.s2_s5_punta_reflector": "S2/S5: punta del riflettore",
+    "rep.s3_s4_150_rodilla_reflector": "S3/S4 (+-150°): ginocchio del riflettore",
+    "rep.segmento_mhz": "Segmento (MHz)",
+    "rep.separacion_de_puntas_excitado_reflector_3f": "<b>Distanza tra le punte</b> (alimentato - riflettore): "
+                                                      "%.3f m &nbsp;|&nbsp; <b>Raggi</b>: vertice alimentato "
+                                                      "%.3f m, ginocchio del riflettore %.3f m, punta %.3f m "
+                                                      "&nbsp;|&nbsp; <b>Scostamento di impilamento</b> "
+                                                      "%.3f m.",
+    "rep.sistema_de_coordenadas_m_origen_en_el_eje_": "Coordinate (m): origine sull'asse del palo, +X verso "
+                                                      "il fronte (lobo principale), +Y a sinistra guardando "
+                                                      "verso il fronte, Z verso l'alto dalla piastra del "
+                                                      "mozzo. Gli spreader puntano a +30, +90, +150, -150, "
+                                                      "-90 e -30 gradi (da S1 a S6). Z è l'altezza di ogni "
+                                                      "vertice (arco dello spreader più lo scostamento di "
+                                                      "impilamento della banda). Lunghezze: «NEC» è la "
+                                                      "lunghezza elettrica simulata; «taglio» include il "
+                                                      "margine di estremità (%.0f mm per estremità) e il "
+                                                      "fattore di isolamento (%.3f).",
+    "rep.soporte_cm": "Standoff (cm)",
+    "rep.tierra_s_eps_0f_sigma_4f_s_m_hub_a_1f_m": "Terreno %s (eps %.0f, sigma %.4f S/m), mozzo a %.1f m",
+    "rep.tramo": "Tratto",
+    "rep.u_banda_ancha": "U (larga banda)",
+    "rep.un_cambio_pequeno_al_aumentar_los_segmento": "L'intera struttura viene simulata di nuovo a 1.5 e 2 "
+                                                      "volte la scala di segmentazione finale, i cui "
+                                                      "risultati sono quelli riportati sopra; anche i "
+                                                      "segmenti della zona di alimentazione si riducono. Una "
+                                                      "banda supera la verifica quando l'impedenza centrale "
+                                                      "varia meno del 10 % (rispetto al maggiore tra |Z| e "
+                                                      "l'impedenza di riferimento) e il ROS ai bordi e al "
+                                                      "centro della banda meno di 0.2. Una banda che non la "
+                                                      "supera ha una risonanza dipendente dalla mesh: "
+                                                      "confermarla sul posto.",
+    "rep.un_choke_de_modo_comun_1_1_en_el_punto_de_": "Un choke di modo comune 1:1 nel punto di alimentazione "
+                                                      "è indispensabile.",
+    "rep.vertice_s1": "vertice (S1)",
+    "rep.vista_superior_linea_continua_excitado_tra": "Vista dall'alto (continua: elemento alimentato, "
+                                                      "tratteggiata: riflettore)",
+    "rep.w_clasica": "W (classica)",
+    "rep.z_basis": "Z (mesh riportata)",
+    "rep.z_seg2": "Z (mesh più fine)",
+    "txt.bound_item": "  %-4s %s (%s)",
+    "txt.bounds": "Parametri su un limite di ricerca (l'ottimo potrebbe trovarsi oltre):",
+    "txt.check": "VERIFICARE",
+    "txt.conv": "Convergenza %-4s dZ=%5.1f %%  dROS=%.2f  ROS %.2f -> %.2f  %s",
+    "txt.conv_warn": "ATTENZIONE: almeno una banda non è convergente con la segmentazione, quindi la sua "
+                     "impedenza e la sua risonanza dipendono dalla mesh. Aumentare la scala finale della mesh "
+                     "(per esempio a 3) e ottimizzare di nuovo con partenza a caldo, oppure confermare con un "
+                     "secondo risolutore, e tarare l'antenna sul posto.",
+    "txt.cutlist": "LISTA DI TAGLIO (metri)",
+    "txt.env_free": "Ambiente: spazio libero",
+    "txt.env_real": "Ambiente: terreno reale (%s: eps=%.0f, sigma=%.4f), altezza del mozzo %.1f m",
+    "txt.geom": "Geometria: %s, distanza minima tra le bande %.0f mm, gap di alimentazione %.0f mm, segmento "
+                "della zona di alimentazione %.0f mm",
+    "txt.stack": "Distanza tra le bande dopo l'ottimizzazione (mm, fino alla banda superiore successiva): %s",
+    "txt.h_band": "Banda",
+    "txt.h_bw2": "BW<2",
+    "txt.h_cut": "Taglio",
+    "txt.h_element": "Elemento",
+    "txt.h_gain": "Guadagno",
+    "txt.h_qty": "Qtà",
+    "txt.h_segment": "Segmento MHz",
+    "txt.h_swrmax": "ROSmax",
+    "txt.h_swrmin": "ROSmin",
+    "txt.h_toa": "TOA",
+    "txt.h_zc": "Z centro",
+    "txt.hardware": "MINUTERIA",
+    "txt.notes": "NOTE",
+    "txt.purchase": "PIANO DI ACQUISTO",
+    "txt.shape": "Forma del riflettore: %s   arco c=%.3f   raggio di rotazione %.2f m",
+    "txt.supports": "ELEMENTI DI SUPPORTO",
+    "txt.title": "HEXBEAM STUDIO - rapporto di progetto  (%s)",
+    "txt.waste": "scarto",
+    "txt.wire": "Filo: %.2f mm, %s (sigma %.2e S/m, fattore di isolamento %.3f)",
+    "ui.abrir_carpeta": "Apri cartella",
+    "ui.alambre_del_elemento": "Filo dell'elemento",
+    "ui.altura_del_plato_sobre_el_suelo_m": "Altezza del mozzo dal suolo (m)",
+    "ui.arco_del_spreader_c_z_cr2": "Arco dello spreader c (z = c·r²)",
+    "ui.arranque_desde_dimensiones_actuales": "Parti dalle dimensioni attuali",
+    "ui.dims_kept": "Le dimensioni ottimizzate sono state conservate, ma la valutazione finale è fallita. Simulare la geometria attuale per vederne i risultati.",
+    "ui.fast_ground": "Modello di terreno più rapido nella ricerca dell'ottimizzatore (fase B)",
+    "ui.aun_no_hay_datos_para_este_grafico": "Non ci sono ancora dati per questo grafico.",
+    "ui.band": "Banda",
+    "ui.banda": "Banda",
+    "ui.banda_no_valida": "Banda non valida.",
+    "ui.banda_propia_nombre_mhz": "Banda personalizzata (nome, MHz):",
+    "ui.bandas_a_cubrir": "Bande da coprire",
+    "ui.calcular_dimensiones_iniciales": "Calcola le dimensioni iniziali",
+    "ui.calculo_simulacion_nec2c_y_construccion": "progetto, simulazione nec2c e costruzione",
+    "ui.calculo_terminado_d_simulaciones_0f_s": "Terminato: %d simulazioni, %.0f s.",
+    "ui.calidad_de_la_busqueda": "Qualità della ricerca",
+    "ui.cancelar": "Annulla",
+    "ui.cant": "Qtà",
+    "ui.cargar_proyecto": "Carica progetto",
+    "ui.construccion": "Costruzione",
+    "ui.conv_warn": "Non convergente con la segmentazione: %s (vedere la tabella di convergenza)",
+    "ui.corte_m": "Taglio (m)",
+    "ui.cortes_detalle": "Tagli / dettaglio",
+    "ui.cuerda_separadora_de_puntas": "Cordino distanziatore delle punte",
+    "ui.desde_mhz": "Da MHz",
+    "ui.desperdicio": "Scarto %",
+    "ui.diametro_del_alambre_mm": "Diametro del filo (mm)",
+    "ui.dimensiones": "Dimensioni",
+    "ui.dimensiones_iniciales_calculadas_plantilla": "Dimensioni iniziali calcolate (modello G3TXQ in scala).",
+    "ui.diseno": "Progetto",
+    "ui.elemento": "Elemento",
+    "ui.elementos_de_soporte": "Elementi di supporto",
+    "ui.elev": "TOA °",
+    "ui.entorno": "Ambiente",
+    "ui.entorno_de_simulacion": "Ambiente di simulazione",
+    "ui.excitado_mitad_m": "alimentato/metà (m)",
+    "ui.exportar": "Esporta",
+    "ui.f_b_objetivo_db": "Obiettivo F/B (dB)",
+    "ui.feed_zone_h": "Lunghezza del segmento della zona di alimentazione (m)",
+    "ui.final_scale": "Scala finale della mesh (1 = nominale)",
+    "ui.forma_del_reflector": "Forma del riflettore",
+    "ui.gan_dbi": "Guadagno dBi",
+    "ui.generar_informe": "Genera rapporto",
+    "ui.geometria": "Geometria",
+    "ui.graficos": "Grafici",
+    "ui.guardar_proyecto": "Salva progetto",
+    "ui.h_bw2": "BW<2 (MHz)",
+    "ui.h_swrmax": "ROS max",
+    "ui.h_swrmin": "ROS min",
+    "ui.hasta_mhz": "A MHz",
+    "ui.hay_un_valor_numerico_no_valido": "C'è un valore numerico non valido.",
+    "ui.idioma": "Lingua",
+    "ui.impedancia_de_referencia_ohm": "Impedenza di riferimento (ohm)",
+    "ui.informe_final_pdf_lista_de_corte_deck_nec_": "Rapporto finale (PDF), lista di taglio, deck NEC e "
+                                                     "progetto",
+    "ui.informe_generado": "Rapporto generato.",
+    "ui.item": "Voce",
+    "ui.largo_comercial": "Lunghezza commerciale",
+    "ui.largo_m": "Lunghezza (m)",
+    "ui.largos_comerciales_disponibles_m_separados": "Lunghezze commerciali disponibili (m, separate da "
+                                                     "virgola)",
+    "ui.lista_de_corte_m": "Lista di taglio (m)",
+    "ui.listo": "Pronto.",
+    "ui.los_segmentos_por_defecto_son_el_area_de_i": "I segmenti predefiniti sono l'area di interesse di ogni "
+                                                    "banda.",
+    "ui.los_spreaders_son_tubos_que_se_cortan_a_me": "Gli spreader sono tubi che si possono tagliare su misura",
+    "ui.material_y_estructura": "Materiale e struttura",
+    "ui.mitad_excitada": "Metà alimentata",
+    "ui.motor_nec2c": "Motore nec2c",
+    "ui.no_se_encontro_nec2c_instalelo_apt_install": "nec2c non trovato. Installarlo (apt install nec2c) "
+                                                     "oppure indicarne il percorso.",
+    "ui.nucleos_de_cpu_0_auto": "Processi CPU (0 = auto)",
+    "ui.objetivos_de_optimizacion": "Obiettivi di ottimizzazione",
+    "ui.observaciones": "Note",
+    "ui.optimizando_calidad_s_puede_tardar_varios_": "Ottimizzazione in corso (qualità %s). Può richiedere "
+                                                     "diversi minuti...",
+    "ui.optimizar_dimensiones": "Ottimizza le dimensioni",
+    "ui.paso_de_apilado_entre_bandas_m": "Distanza minima tra le bande / passo di impilamento (m)",
+    "ui.stack_max": "Distanza massima tra le bande utilizzabile dall'ottimizzatore (m)",
+    "ui.peso": "Peso",
+    "ui.plan_de_compra": "Piano di acquisto",
+    "ui.poste_central": "Palo centrale",
+    "ui.primero_simule_u_optimice": "Simulare o ottimizzare prima.",
+    "ui.proyecto_no_valido": "Impossibile caricare il file di progetto.",
+    "ui.punta_m": "punta (m)",
+    "ui.radio_max_de_la_banda_mas_baja_m_0_auto": "Raggio max, banda più bassa (m, 0 = auto)",
+    "ui.reflector_m": "riflettore (m)",
+    "ui.roe_objetivo": "ROS obiettivo",
+    "ui.rollos_de_alambre": "Rotoli di filo",
+    "ui.rollos_de_cuerda": "Rotoli di cordino",
+    "ui.scale": "Scala",
+    "ui.seleccione_al_menos_una_banda": "Selezionare almeno una banda.",
+    "ui.sep_puntas_m": "gap punte (m)",
+    "ui.separacion_de_alimentacion_m": "Gap di alimentazione (m)",
+    "ui.separacion_minima_entre_planos_m": "Distanza min. tra i piani, modo piano (m)",
+    "ui.simulacion_terminada_en_0f_s": "Simulazione terminata in %.0f s.",
+    "ui.simulando_la_geometria_actual": "Simulazione della geometria attuale...",
+    "ui.simular_geometria_actual": "Simula la geometria attuale",
+    "ui.simular_optimizar": "Simula / Ottimizza",
+    "ui.spreaders": "Spreader",
+    "ui.tab_3d": "3D",
+    "ui.terminado": "Terminato.",
+    "ui.tipo_de_suelo": "Classe di terreno",
+    "ui.tolerancia_de_punta_por_extremo_m": "Margine per estremità del filo (m)",
+    "ui.tramos_m": "Tratti (m)",
+    "ui.usar": "Usa",
+    "ui.view3d_hint": "Trascinamento sinistro: ruota. Trascinamento centrale: sposta. Trascinamento destro o "
+                      "rotella: zoom.",
+    "ui.view3d_antenna": "Antenna",
+    "ui.view3d_pattern": "Diagramma",
+    "ui.view3d_iso": "Prospettiva",
+    "ui.view3d_top": "Alto",
+    "ui.view3d_front": "Fronte",
+    "ui.view3d_side": "Lato",
+    "ui.view3d_reset": "Ripristina vista",
+    "ui.view3d_no_antenna": "Calcolare l'antenna per vederla in 3D",
+    "ui.z_centro_ohm": "Z centro (ohm)",
+    "val.band_range": "Banda %s: il limite superiore deve essere maggiore di quello inferiore",
+    "val.bow": "L'arco dello spreader non può essere negativo",
+    "val.feed_gap": "Il gap di alimentazione deve essere positivo",
+    "val.feed_h": "La lunghezza del segmento della zona di alimentazione deve essere tra 5 mm e 200 mm",
+    "val.final_scale": "La scala di segmentazione finale deve essere tra 1 e 6",
+    "val.geom_mode": "Modo di geometria sconosciuto",
+    "val.hub": "Il mozzo deve trovarsi ad almeno 1 m dal suolo",
+    "val.dup_band": "I nomi delle bande devono essere univoci: %s",
+    "val.jobs": "Il numero di core CPU non può essere negativo",
+    "val.nfreq": "Il numero di frequenze deve essere almeno 1",
+    "val.swr": "Il ROS obiettivo deve essere almeno 1",
+    "val.no_band": "Selezionare almeno una banda",
+    "val.pitch": "La distanza minima tra le bande (passo di impilamento) deve essere di almeno 10 mm",
+    "val.stack_max": "La distanza massima tra le bande non deve essere minore della distanza minima",
+    "val.rmax": "Il raggio massimo non può essere negativo",
+    "val.seg": "Sono richiesti almeno 10 segmenti per lunghezza d'onda",
+    "val.sigma": "La conducibilità del filo deve essere positiva",
+    "val.ins": "Il fattore di velocità dell'isolamento deve essere tra 0.5 e 1",
+    "val.ground": "La permittività del terreno deve essere almeno 1 e la sua conducibilità positiva",
+    "val.end_allow": "Il filo in più per estremità non può essere negativo",
+    "val.hub_offset": "Lo scostamento del mozzo (dall'asse del palo alla radice dello spreader) non può "
+                      "essere negativo",
+    "val.pattern_step": "Il passo del diagramma deve dividere esattamente 90 gradi ed essere di almeno 1 "
+                        "grado",
+    "val.weight": "Banda %s: il peso deve essere positivo",
+    "val.wire_dia": "Il diametro del filo deve essere positivo",
+    "val.z0": "L'impedenza di riferimento deve essere positiva",
+}
+
+HELP = {
+    "band_hi": "Limite superiore del segmento da ottimizzare, in MHz. Un segmento più largo costringe "
+               "l'ottimizzatore a cercare più banda a scapito del ROS minimo al centro; sui 10 m (1 MHz) "
+               "coprire solo la parte che si usa davvero.",
+    "band_lo": "Limite inferiore del segmento da ottimizzare, in MHz. Per impostazione predefinita è l'area "
+               "di interesse della banda (per esempio CW/digitale sui 20 m). Il ROS viene valutato a diverse "
+               "frequenze tra questo valore e il limite superiore.",
+    "band_name": "Nome della banda (informativo). I preset includono tra le altre i 20, 17, 15, 12, 10 e 6 m; "
+                 "si possono aggiungere bande personalizzate con il modulo qui sotto.",
+    "band_use": "Spuntare le bande che l'antenna deve coprire. Ogni banda attiva aggiunge un elemento "
+                "alimentato e un riflettore annidati sugli stessi sei spreader. Più bande significano più "
+                "interazione tra gli elementi e un'ottimizzazione più lenta; con 5 o più bande usare la "
+                "qualità «normale» o «approfondita».",
+    "band_w": "Peso della banda nella funzione obiettivo (predefinito 1.0). Un valore più alto fa sì che "
+              "l'ottimizzatore favorisca quella banda nei compromessi; 0.5 la rilassa, 2.0 la favorisce. "
+              "Non modifica le dimensioni iniziali.",
+    "bow": "Coefficiente c dell'arco dello spreader in fibra di vetro: l'altezza cresce come z = c·r². Gli "
+           "spreader si curvano verso l'alto sotto il peso e i cordini di sostegno; 0.04 è un valore tipico. "
+           "Con 0 gli spreader sono piatti. In modo conforme i fili seguono questa curva.",
+    "custom_band": "Aggiungere una banda personalizzata: nome, frequenza inferiore e superiore in MHz, poi "
+                   "premere «+». Utile per 60 m, 30 m, 6 m o segmenti amatoriali nazionali. La banda viene "
+                   "aggiunta all'elenco, ordinata per frequenza, e diventa attiva per il calcolo.",
+    "cuttable": "Spuntare se gli spreader sono tubi che si possono tagliare su misura (alluminio, fibra di "
+                "vetro rigida). In caso contrario si presume che vengano acquistati interi (canne "
+                "telescopiche) e non tagliati: si sceglie la lunghezza commerciale minima sufficiente e si "
+                "indica l'eccedenza.",
+    "endallow": "Lunghezza extra per estremità del filo, in metri, per spire di fissaggio, terminali o nodi. "
+                "Viene aggiunta due volte a ogni lunghezza di taglio (una per estremità). La lunghezza "
+                "elettrica simulata non cambia; cambia solo la lista di taglio.",
+    "fb": "Rapporto fronte/retro obiettivo in dB. L'ottimizzatore penalizza i progetti sotto questo valore e "
+          "premia leggermente quelli sopra. Un obiettivo alto compromette ROS e larghezza di banda; 12–15 dB "
+          "è ragionevole per un hexbeam.",
+    "feedgap": "Distanza tra i due terminali di alimentazione, in metri. Il gap è formato da due fili di "
+               "mezza lunghezza che si incontrano sul piano di simmetria, con la sorgente al livello della "
+               "banda più bassa; le altre bande sono unite a essi da fili verticali del bus. L'impedenza "
+               "dipende da questo valore, quindi costruire lo stesso gap simulato; tipicamente 0.02–0.05 m.",
+    "feedh": "Lunghezza del segmento (m) della zona di alimentazione: il gap della sorgente, i fili rastremati "
+             "adiacenti e il bus verticale di alimentazione. I segmenti della rastremazione raddoppiano di "
+             "lunghezza allontanandosi dall'alimentazione. Il valore si riduce insieme alla scala globale di "
+             "segmentazione, quindi la verifica di convergenza affina anche la zona di alimentazione. Valori "
+             "più piccoli danno un'impedenza più affidabile ma esecuzioni più lente; 0.03 m è un buon "
+             "compromesso e 0.015 m è utile per una verifica finale. Intervallo ammesso 0.005-0.2 m.",
+    "finalscale": "Scala di segmentazione (1 = numero nominale di segmenti per lunghezza d'onda del progetto) "
+                  "usata dall'ultima rifinitura dell'ottimizzazione, dalle scansioni finali, dal deck NEC "
+                  "esportato e come riferimento della verifica di convergenza. Valori più alti sono più "
+                  "lenti (il costo cresce circa con il cubo del numero di segmenti) ma l'impedenza riportata "
+                  "dipende meno dalla mesh. 2 è un buon compromesso; usare 3 per una conferma finale di un "
+                  "progetto segnalato dalla verifica di convergenza. Ammesso 1-6.",
+    "gclass": "Tipo di terreno sotto l'antenna (permittività e conducibilità): dall'acqua di mare al suolo "
+              "sabbioso asciutto. Influisce su guadagno, angolo di partenza e impedenza e si usa solo con "
+              "l'ambiente «reale». Nel dubbio, «Media» è un compromesso ragionevole.",
+    "geom": "Geometria dei fili. Conforme: ogni vertice segue il proprio spreader arcuato (z = c·r²) più uno "
+            "scostamento di impilamento fisso per banda, che è il modo in cui si costruisce un hexbeam reale "
+            "e ciò che la simulazione modella. Piana: ogni banda giace su un piano orizzontale (modello "
+            "precedente; i fili richiedono allora lunghi standoff dagli spreader).",
+    "ground": "Ambiente di simulazione. «free» = spazio libero: rapido e indipendente dall'altezza, adatto "
+              "per esplorare. «real» = terreno con le proprietà scelte: più lento ma modella guadagno, "
+              "angolo di partenza e impedenza reali. La fase finale viene sempre tarata nell'ambiente "
+              "scelto.",
+    "hub": "Altezza del mozzo centrale dal suolo, in metri. Determina l'angolo di partenza e l'impedenza "
+           "nell'ambiente «reale». Per il DX è auspicabile 0.5–1 λ della banda più bassa; sui 20 m, 10 m è "
+           "una buona altezza.",
+    "jobs": "Numero di processi nec2c paralleli. 0 = automatico (tutti i core disponibili). Ridurlo se serve "
+            "usare il computer durante l'ottimizzazione; più core riducono il tempo di ottimizzazione "
+            "(candidati e lunghe scansioni di frequenza vengono eseguiti in parallelo).",
+    "lang": "Lingua dell'interfaccia e dei rapporti generati. I testi si trovano in file separati nella "
+            "cartella i18n (lang_es.py, lang_en.py, lang_it.py); per aggiungere una lingua, copiarne uno come "
+            "lang_xx.py e tradurne i valori.",
+    "nec2c": "Percorso dell'eseguibile nec2c. Lasciare vuoto per cercarlo nel PATH. Su Debian/Ubuntu "
+             "installarlo con «apt install nec2c»; altrove compilarlo dai sorgenti. Il pulsante «...» apre "
+             "un selettore di file.",
+    "outdir": "Cartella in cui si salvano il rapporto PDF, la lista di taglio (CSV), il rapporto di testo, il "
+              "deck NEC della migliore antenna, il JSON del progetto e le immagini. Viene creata se manca e "
+              "i file esistenti con lo stesso nome vengono sovrascritti.",
+    "pitch": "Modo conforme: scostamento verticale tra i fili di bande consecutive, in metri (la banda più "
+             "alta ha scostamento 0). È anche la lunghezza di ogni tratto del bus verticale di alimentazione "
+             "che unisce gli elementi alimentati. Gli hexbeam reali tengono i fili delle bande a pochi "
+             "centimetri di distanza; il minimo è 1 cm. Le risonanze si spostano molto con questo valore, "
+             "quindi ottimizzare di nuovo dopo averlo cambiato. 0.03-0.05 m è tipico.",
+    "stackmax": "Modo conforme: l'ottimizzatore regola la distanza verticale tra i fili di ogni coppia di "
+                "bande consecutive (insieme alle lunghezze degli elementi) tra la distanza minima indicata "
+                "sopra e questo valore, in metri. Una distanza maggiore accoppia meno le bande ma richiede "
+                "ponticelli del bus di alimentazione più lunghi e standoff dei fili sugli spreader più alti. "
+                "0.08-0.12 m è tipico. Impostarlo uguale al minimo per mantenere un impilamento fisso.",
+    "quality": "Impegno di ricerca. rapida: 32 punti globali per banda, 1 passata congiunta e 1 giro finale "
+               "(pochi minuti per 5 bande). normale: 64 punti, 2 passate e 2 giri finali. approfondita: 120 "
+               "punti, 3 passate e 3 giri finali; può richiedere decine di minuti. Usare «rapida» per i test "
+               "e «normale» o «approfondita» per il progetto finale.",
+    "rmax": "Raggio massimo dell'esagono per la banda più bassa, in metri (dal centro alla punta dello "
+            "spreader). 0 = automatico (0.18 × λ della banda più bassa). Ridurlo rende l'antenna più piccola "
+            "ma peggiora guadagno, F/B e larghezza di banda; le altre bande scalano in proporzione.",
+    "scale": "Scala dell'interfaccia. Usare 100 % su un monitor normale e 150–200 % su schermi ad alta densità "
+             "(high-DPI) in modo che testo, pulsanti e grafici siano leggibili. Viene rilevata "
+             "automaticamente all'avvio; il valore scelto viene ricordato per la volta successiva.",
+    "shape": "Forma del riflettore. U (larga banda, stile G3TXQ) dà migliore larghezza di banda e rapporto "
+             "F/B ma richiede un raggio di rotazione maggiore. W (classica) è più compatta con meno "
+             "larghezza di banda e F/B. Scegliere W se il raggio di rotazione disponibile è limitato.",
+    "stock_cord": "Lunghezze dei rotoli di cordino (Kevlar, dacron o poliestere) in vendita, in metri, "
+                  "separate da virgola. Si usa per i cordini di sostegno dal palo agli spreader, il "
+                  "perimetro tra le punte e i distanziatori delle punte; si aggiunge il 10 % di scorta.",
+    "stock_post": "Lunghezze commerciali del tubo per il palo centrale, in metri, separate da virgola (per "
+                  "esempio 1.5, 2, 3). Il piano sceglie la più corta che copre la lunghezza calcolata del "
+                  "palo (parte sotto la piastra del mozzo più la parte superiore per i cordini di "
+                  "sostegno).",
+    "stock_sp": "Lunghezze commerciali degli spreader disponibili sul mercato, in metri, separate da virgola "
+                "(per esempio 4.5, 5, 6). Il piano di acquisto sceglie la più piccola sufficientemente "
+                "lunga per ogni braccio. Le canne telescopiche in fibra di vetro si vendono comunemente da "
+                "4.5, 5, 6 e 7 m.",
+    "stock_wire": "Lunghezze dei rotoli di filo in vendita, in metri, separate da virgola (per esempio 25, "
+                  "50, 100). Il piano combina i rotoli per coprire tutti i tagli con il minimo scarto, più "
+                  "il 3 % di scorta.",
+    "swrt": "ROS sotto il quale l'ottimizzatore considera buona una frequenza. Le frequenze sopra questo "
+            "valore sono penalizzate progressivamente. 1.5 è un valore esigente per un'antenna multibanda; "
+            "usare 2.0 per un progetto rilassato.",
+    "view3d_band": "Banda di cui si mostra il diagramma di radiazione in 3D. La superficie mostra il "
+                   "guadagno in ogni direzione (il colore indica i dBi); la freccia rossa segna il fronte "
+                   "dell'antenna. Trascinare con il mouse per ruotare la vista e usare la rotella per lo "
+                   "zoom. Sono elencate solo le bande attive del progetto.",
+    "fast_ground": "Solo terreno reale. La fase B dell'ottimizzatore (la ricerca congiunta di tutte le "
+                   "bande) usa il terreno a coefficiente di riflessione (scheda NEC GN 0) invece del "
+                   "terreno di Sommerfeld, che di solito è più rapido e quasi identico quando l'antenna è "
+                   "più alta di circa un quarto d'onda dal suolo. La rifinitura finale (fase C), le "
+                   "scansioni finali, la verifica di convergenza e il deck esportato usano sempre il "
+                   "terreno di Sommerfeld, quindi ogni numero riportato è esatto. Lasciarlo disattivato per "
+                   "le bande più basse su un palo basso.",
+    "warm": "Avviare l'ottimizzazione dalle dimensioni attualmente presenti nel progetto (per esempio dopo "
+            "aver caricato un progetto salvato) invece che dal modello empirico. La ricerca globale viene "
+            "saltata ed esegue solo l'affinamento locale.",
+    "wire_dia": "Diametro del conduttore in mm (senza isolamento). Influisce su risonanza, larghezza di "
+                "banda e perdite; 2.0 mm (≈12 AWG) è tipico. Un filo più spesso aumenta la larghezza di "
+                "banda ma anche il peso sostenuto dagli spreader.",
+    "wire_preset": "Materiale e isolamento del filo. Determina la conducibilità usata da nec2c (carico LD 5) "
+                   "e il fattore di accorciamento dovuto all'isolamento: un filo isolato risuona più in "
+                   "basso di uno nudo, quindi la lista di taglio lo compensa. Rame smaltato o PVC sottile "
+                   "danno fattori vicini a 0.99.",
+    "z0": "Impedenza di riferimento in ohm usata per calcolare il ROS: quella della linea di alimentazione o "
+          "del balun (50 Ω tipico, 75 Ω con un trasformatore). L'ottimizzatore cerca la risonanza con "
+          "un'impedenza vicina a questo valore.",
+    "zstep": "Solo modo piano: distanza verticale minima tra i piani di bande consecutive, in metri. Evita "
+             "che i fili di bande diverse si tocchino; tipicamente 0.05–0.15 m.",
+}
