@@ -744,6 +744,7 @@ STRINGS = {
     "ui.guardar_proyecto": "Salva progetto",
     "ui.h_bw2": "BW<2 (MHz)",
     "ui.h_swrmax": "ROS max",
+    "ui.h_nueva": "Nuova",
     "ui.h_swrmin": "ROS min",
     "ui.hasta_mhz": "A MHz",
     "ui.hay_un_valor_numerico_no_valido": "C'è un valore numerico non valido.",

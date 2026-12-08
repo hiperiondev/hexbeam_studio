@@ -218,6 +218,8 @@ class App(ctk.CTk):
             b.active = b.name in ("20m", "17m", "15m", "12m", "10m")
         self.design.settings.nec2c = find_nec2c("")
         self.result: Optional[OptResult] = None
+        self.worker_kind = ""          # "sim" or "opt": what the running worker does
+        self.chk_new: set = set()      # bands ticked in the results table: the next optimisation treats them as new
         self.build: Optional[Build] = None
         self.figs: Dict[str, str] = {}
         self.fig_dir = tempfile.mkdtemp(prefix="hexbeam_gui_")
@@ -647,14 +649,33 @@ class App(ctk.CTk):
         self.pb.pack(side="left", padx=12)
         self.pb_lbl = ctk.CTkLabel(bar, text="")
         self.pb_lbl.pack(side="left")
-        cols = [self.t('ui.banda'), self.t('ui.h_swrmin'), self.t('ui.h_swrmax'), self.t('ui.h_bw2'),
-                self.t('ui.gan_dbi'), "F/B dB", self.t('ui.elev'),
+        cols = [self.t('ui.h_nueva'), self.t('ui.banda'), self.t('ui.h_swrmin'), self.t('ui.h_swrmax'),
+                self.t('ui.h_bw2'), self.t('ui.gan_dbi'), "F/B dB", self.t('ui.elev'),
                 self.t('ui.z_centro_ohm')]
-        fr, self.tv_res = self._tree(p, cols, [60, 70, 70, 90, 80, 70, 70, 140], 7)
+        fr, self.tv_res = self._tree(p, cols, [60, 60, 70, 70, 90, 80, 70, 70, 140], 7)
         fr.pack(fill="x", padx=4, pady=4)
+        self.tv_res.bind("<Button-1>", self._res_click)
         self.log = ctk.CTkTextbox(p, height=260)
         self.log.insert("end", "\n".join(self.log_buf) + ("\n" if self.log_buf else ""))
         self.log.pack(fill="both", expand=True, padx=4, pady=4)
+
+    CHK_OFF, CHK_ON = "\u2610", "\u2611"
+
+    def _res_click(self, ev) -> Optional[str]:
+        """A click on the check column of the results table ticks / unticks that band."""
+        tv = self.tv_res
+        if tv.identify_region(ev.x, ev.y) != "cell" or tv.identify_column(ev.x) != "#1":
+            return None
+        iid = tv.identify_row(ev.y)
+        if not iid or self._busy():
+            return "break"
+        band = tv.set(iid, tv["columns"][1])
+        if band in self.chk_new:
+            self.chk_new.discard(band)
+        else:
+            self.chk_new.add(band)
+        tv.set(iid, tv["columns"][0], self.CHK_ON if band in self.chk_new else self.CHK_OFF)
+        return "break"
 
     # ----------------------------------------------------------- build tab
     def _tab_build(self, p) -> None:
@@ -988,6 +1009,7 @@ class App(ctk.CTk):
         self._set_busy(True)
         self.log.delete("1.0", "end")
         self.log_buf.clear()
+        self.worker_kind = "sim"
         self._say(self.t('ui.simulando_la_geometria_actual'))
 
         def work():
@@ -1005,6 +1027,9 @@ class App(ctk.CTk):
             return
         d = copy.deepcopy(self.design)
         d.params = complete_params(d)[0]
+        for name in self.chk_new:           # the ticked bands are searched like newly added ones
+            if name in d.params:
+                d.params[name].tuned = False
         bad = validate_geometry(d)
         if bad:
             messagebox.showerror("Hexbeam", self.t("opt.err_geom") % (bad[0],))
@@ -1016,6 +1041,7 @@ class App(ctk.CTk):
         self.log.delete("1.0", "end")
         self.log_buf.clear()
         q = self.sv["quality"].get()
+        self.worker_kind = "opt"
         self._say(self.t('ui.optimizando_calidad_s_puede_tardar_varios_') % q)
 
         def cb(kind, frac, msg):
@@ -1058,6 +1084,7 @@ class App(ctk.CTk):
                     self._set_busy(False)
                     text = item[1]
                     if len(item) > 2 and item[2] is not None:
+                        self.chk_new.clear()     # the optimisation ran: the checks go off
                         self.design, self.result, self.figs = item[2], None, {}
                         self._refresh_all()
                         text = "%s\n\n%s" % (text, self.t('ui.dims_kept'))
@@ -1074,6 +1101,8 @@ class App(ctk.CTk):
         self.after(150, self._poll)
 
     def _finish(self, res: OptResult) -> None:
+        if self.worker_kind == "opt":
+            self.chk_new.clear()         # the ticked bands have been optimised: every check goes off
         self.design = res.design         # the worker's copy: optimised dimensions included
         self.result = res
         self.result_key = simulation_key(self.design)
@@ -1152,6 +1181,7 @@ class App(ctk.CTk):
         except (OSError, ValueError, TypeError) as e:
             messagebox.showerror("Hexbeam", "%s\n%s" % (self.t('ui.proyecto_no_valido'), e))
             return
+        self.chk_new.clear()
         self.design = loaded
         if not self.design.settings.nec2c:
             self.design.settings.nec2c = find_nec2c("")
@@ -1185,7 +1215,8 @@ class App(ctk.CTk):
                 ev = self.result.evals.get(b.name)
                 if ev and ev.freqs:
                     z = ev.z_mid
-                    rows.append((b.name, "%.2f" % ev.swr_min, "%.2f" % ev.swr_max,
+                    rows.append((self.CHK_ON if b.name in self.chk_new else self.CHK_OFF,
+                                 b.name, "%.2f" % ev.swr_min, "%.2f" % ev.swr_max,
                                  "%.3f" % bandwidth_swr2(ev, b.f_lo, b.f_hi), "%.2f" % ev.gain_dbi,
                                  "%.1f" % ev.fb_db, "%.0f" % ev.takeoff_deg,
                                  "%.1f %+.1fj" % (z.real, z.imag)))
