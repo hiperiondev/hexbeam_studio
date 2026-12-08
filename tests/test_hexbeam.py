@@ -1894,7 +1894,99 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(meta["name"], "P1")
         self.assertIsNone(res)
         self.assertEqual(warn, "")
-        self.assertEqual(sorted(os.listdir(path)), ["project.json"])
+        self.assertEqual(sorted(os.listdir(path)), ["nec_model", "project.json"])
+
+    def nec_design(self):
+        d = Design(bands=default_bands(["20m", "15m", "10m"]))
+        d.params = complete_params(d)[0]
+        assign_heights(d, d.params)
+        return d
+
+    def test_nec_model_is_written_with_the_project_and_every_deck(self):
+        hp = self.hp
+        d = self.nec_design()
+        path = hp.create_project(self.tmp, "Nec1", d, {})
+        folder = os.path.join(path, "nec_model")
+        self.assertEqual(sorted(os.listdir(folder)),
+                         sorted(["antenna.nec", "antenna_sim.nec", "antenna_opt_A_free.nec",
+                                 "antenna_opt_B_ground.nec", "wires.csv", "model.json", "README.txt"]))
+        with open(os.path.join(folder, "antenna.nec")) as fh:
+            deck = fh.read().splitlines()
+        self.assertTrue(deck[-1] == "EN" and not any(x.startswith("GX") for x in deck))   # portable: explicit
+        with open(os.path.join(folder, "antenna_sim.nec")) as fh:
+            self.assertTrue(any(x.startswith("GX") for x in fh.read().splitlines()))
+        with open(os.path.join(folder, "model.json")) as fh:
+            meta = json.load(fh)
+        self.assertEqual(set(meta["dimensions_m"]), {"20m", "15m", "10m"})
+        self.assertEqual(meta["dimensions_m"]["20m"]["ra"], d.params["20m"].ra)
+
+    def test_nec_model_follows_the_latest_dimensions_and_survives_a_broken_design(self):
+        hp = self.hp
+        d = self.nec_design()
+        path = hp.create_project(self.tmp, "Nec2", d, {})
+        deck = os.path.join(path, "nec_model", "antenna.nec")
+        with open(deck) as fh:
+            before = fh.read()
+        d.params["20m"].ra *= 1.05
+        self.assertTrue(hp.save_nec_model(path, d))
+        with open(deck) as fh:
+            after = fh.read()
+        self.assertNotEqual(before, after)
+        with open(os.path.join(path, "nec_model", "model.json")) as fh:
+            self.assertEqual(json.load(fh)["dimensions_m"]["20m"]["ra"], d.params["20m"].ra)
+        del d.params["15m"]                       # a half-edited design: the last model stays
+        self.assertFalse(hp.save_nec_model(path, d))
+        with open(deck) as fh:
+            self.assertEqual(fh.read(), after)
+
+    def test_nec_model_free_space_has_no_ground_stage_and_drops_the_old_file(self):
+        hp = self.hp
+        d = self.nec_design()
+        path = hp.create_project(self.tmp, "Nec3", d, {})
+        stage_b = os.path.join(path, "nec_model", "antenna_opt_B_ground.nec")
+        self.assertTrue(os.path.isfile(stage_b))
+        d.settings.ground = "free"
+        self.assertTrue(hp.save_nec_model(path, d))
+        self.assertFalse(os.path.isfile(stage_b))
+
+    def test_nec_model_agrees_with_the_construction_in_every_geometry_mode(self):
+        import hexbeam_necmodel
+        for mode, shape in (("conformal", "U"), ("conformal", "W"), ("flat", "U")):
+            d = self.nec_design()
+            d.settings.geometry_mode, d.settings.refl_shape = mode, shape
+            assign_heights(d, d.params)
+            cons = hexbeam_necmodel.consistency(d)
+            self.assertEqual(set(cons), {"20m", "15m", "10m"})
+            for band, c in cons.items():
+                self.assertTrue(c["ok"], (mode, shape, band, c))
+
+    def test_nec_model_says_whether_the_result_matches_the_design(self):
+        hp = self.hp
+        d = self.nec_design()
+        path = hp.create_project(self.tmp, "Nec5", d, {})
+        meta_file = os.path.join(path, "nec_model", "model.json")
+
+        def result_info():
+            with open(meta_file) as fh:
+                return json.load(fh)["result"]
+        self.assertFalse(result_info()["present"])
+        hp.save_nec_model(path, d, simulation_key(d))
+        self.assertTrue(result_info()["matches_design"])
+        d.params["10m"].ra *= 1.02                 # edited after the simulation: the plots are outdated
+        hp.save_nec_model(path, d, simulation_key(self.nec_design()))
+        self.assertFalse(result_info()["matches_design"])
+        with open(meta_file) as fh:
+            construction = json.load(fh)["construction"]
+        self.assertEqual(set(construction), {"20m", "15m", "10m"})
+
+    def test_best_deck_is_the_final_deck_of_the_nec_model(self):
+        import hexbeam_report
+        d = self.nec_design()
+        out = os.path.join(self.tmp, "best.nec")
+        hexbeam_report.write_best_deck(d, out)
+        path = self.hp.create_project(self.tmp, "Nec4", d, {})
+        with open(out) as a, open(os.path.join(path, "nec_model", "antenna.nec")) as b:
+            self.assertEqual(a.read(), b.read())
 
     def test_result_round_trip_keeps_complex_nan_and_tuples(self):
         hp = self.hp

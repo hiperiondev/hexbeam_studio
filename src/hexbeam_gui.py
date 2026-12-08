@@ -387,6 +387,8 @@ class App(ctk.CTk):
         self.project_meta: dict = {}
         self.proj_win: Optional[ProjectWindow] = None
         self._saved_sig: Optional[tuple] = None      # what the project files hold (see ``_autosave``)
+        self._stale_shown = False                    # the status line already says that the results are outdated
+        self._saved_nec_sig: Optional[tuple] = None    # design the folder nec_model holds (see ``_autosave``)
         self._saved_result: Optional[OptResult] = None
         self._save_err = ""
         self._load_warning = ""
@@ -989,7 +991,8 @@ class App(ctk.CTk):
             self.cur_fig = key            # the figure tab; the dimension preview does not change it
             label = self.plot_lbl
             if key == "plans":
-                self.plan_bar.pack(fill="x", before=self.plot_scroll)
+                # a CTkScrollableFrame packs its outer container, not itself: ``before`` needs that one
+                self.plan_bar.pack(fill="x", before=getattr(self.plot_scroll, "_parent_frame", self.plot_scroll))
             else:
                 self.plan_bar.pack_forget()
         if key == "plans" and label is self.plot_lbl:
@@ -1516,6 +1519,20 @@ class App(ctk.CTk):
         if force or sig != self._saved_sig:
             hp.save_state(self.project_dir, self.design, ui, self.project_meta)
             self._saved_sig = sig
+        rkey = (self.result_key or simulation_key(self.design)) if self.result else None
+        design_sig = (sig[1][1], rkey)          # the design as JSON (the NEC model follows its dimensions) + its result
+        if force or design_sig != self._saved_nec_sig:
+            if hp.save_nec_model(self.project_dir, self.design, rkey):   # False: half-edited design, keep the last model
+                self._saved_nec_sig = design_sig
+        self._warn_stale()
+
+    def _warn_stale(self) -> None:
+        """The plots and tables come from the result; the model, the 3-D view and the construction follow the
+        design.  When the design changed after the last simulation they differ: say so on the status line."""
+        stale = bool(self.result) and bool(self.result_key) and simulation_key(self.design) != self.result_key
+        if stale and not self._stale_shown:
+            self.status.configure(text=self.t("ui.stale_results"), text_color="#b00020")
+        self._stale_shown = stale
 
     def _autosave_safe(self) -> None:
         """``_autosave`` that reports a failure on the status line (once) instead of raising."""
@@ -1589,6 +1606,7 @@ class App(ctk.CTk):
         self.project_meta = meta
         self._saved_result = result             # it is already in the folder
         self._saved_sig = None
+        self._saved_nec_sig = None
         self._load_warning = warn
         return ui
 
@@ -1645,7 +1663,7 @@ class App(ctk.CTk):
         self._fresh_state(out_path=os.path.join(path, "export"))
         self.project_dir = os.path.normpath(path)
         self.project_meta = {"created": hp.now_iso()}
-        self._saved_sig, self._saved_result = None, None
+        self._saved_sig, self._saved_result, self._saved_nec_sig = None, None, None
         self._build_ui()
         try:
             self._autosave(force=True)

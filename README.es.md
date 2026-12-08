@@ -107,7 +107,7 @@ aunque todavía no se haya aplicado, las bandas, la pestaña y el gráfico abier
 `result.json` (el resultado de la última simulación u optimización). Ambos se escriben solos, en menos de un segundo
 desde cualquier cambio de un parámetro o de un resultado, al terminar un cálculo y al cerrar el programa. El programa
 siempre arranca con el último proyecto usado; la primera vez abre la ventana Proyecto para crear uno. Los informes de un
-proyecto se exportan por defecto a su carpeta `export/`. No se puede cambiar de proyecto mientras corre un cálculo. El
+proyecto se exportan por defecto a su carpeta `export/`. La carpeta `nec_model/` del proyecto siempre contiene el modelo NEC completo de la última antena, con sus últimas dimensiones: el deck portable, los decks de la simulación y de las etapas del optimizador, la tabla de alambres y las dimensiones y ajustes (`model.json`); se reescribe cada vez que cambia el diseño. No se puede cambiar de proyecto mientras corre un cálculo. El
 idioma forma parte del proyecto; la escala de la interfaz es un ajuste del equipo y queda en `~/.hexbeam_gui.json`.
 
 ### 1. Diseño
@@ -289,6 +289,7 @@ mal formados se rechazan con un mensaje.
 | `hexbeam_report.txt` | Versión en texto del informe |
 | `hexbeam_cutlist.csv` | Lista de corte para planillas de cálculo |
 | `hexbeam_best.nec` | Deck NEC-2 de la antena final (todos los alambres explícitos, misma malla que el informe) |
+| `nec_model/` | Modelo NEC completo (decks de la simulación y del optimizador, `wires.csv`, `model.json`, `README.txt`) |
 | `hexbeam_project.json` | Proyecto (bandas, parámetros, dimensiones) para recargar en la GUI o con `--load` |
 | `hexbeam_plan_NN.png` | Las hojas de los planos de construcción, un archivo por hoja (`NN` = número de hoja) |
 | `hexbeam_*.png` | Las demás figuras |

@@ -24,6 +24,8 @@ A project is a folder inside the *main directory* (default ``~/hexbeam_studio``)
 
     <main directory>/<name>/project.json    design + every state of the interface (small, saved often)
     <main directory>/<name>/result.json     optimisation / simulation result (saved when it changes)
+    <main directory>/<name>/nec_model/      NEC model of the last antenna: complete decks of the simulation and
+                                            of the optimisation with the latest dimensions (see hexbeam_necmodel)
 
 ``name`` holds only the letters A-Z / a-z and the digits 0-9.  Files are written atomically
 (temporary file + ``os.replace``), so a crash or a power cut never leaves a half-written project.
@@ -41,6 +43,7 @@ import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 from hexbeam_core import BandEval, Design
+from hexbeam_necmodel import FILES as NEC_FILES, NEC_MODEL_DIR, build_nec_model
 from hexbeam_opt import Candidate, ConvRow, OptResult
 
 PROJECT_VERSION = 1
@@ -228,6 +231,29 @@ def save_result(path: str, result: Optional[OptResult]) -> None:
         raise ProjectError("%s: %s" % (path, e)) from e
 
 
+def save_nec_model(path: str, design: Design, result_key: Optional[str] = None) -> bool:
+    """Write ``<path>/nec_model/``: the complete NEC model of the antenna with the latest dimensions
+    (decks of the simulation and of the optimisation, wire table, dimensions, settings).
+    ``result_key``: ``simulation_key`` of the design the stored result belongs to (None: no result).
+
+    Returns False, leaving the model written before untouched, when the geometry of the design
+    cannot be built right now (a half-edited design); ``ProjectError`` when the files cannot be written."""
+    try:
+        files = build_nec_model(design, result_key)
+    except (ValueError, KeyError, ZeroDivisionError, ArithmeticError, IndexError, TypeError):
+        return False
+    folder = os.path.join(path, NEC_MODEL_DIR)
+    try:
+        for name, text in files.items():
+            write_atomic(os.path.join(folder, name), text)
+        for name in NEC_FILES:                    # a file of an older model that is no longer produced
+            if name not in files and os.path.isfile(os.path.join(folder, name)):
+                os.unlink(os.path.join(folder, name))
+    except OSError as e:
+        raise ProjectError("%s: %s" % (folder, e)) from e
+    return True
+
+
 def load_project(path: str) -> Tuple[Design, dict, dict, Optional[OptResult], str]:
     """Read a project folder: ``(design, ui, meta, result, warning)``.
 
@@ -271,4 +297,5 @@ def create_project(root: str, name: str, design: Design, ui: dict) -> str:
     except OSError as e:
         raise ProjectError("%s: %s" % (path, e)) from e
     save_state(path, design, ui, {"created": now_iso()})
+    save_nec_model(path, design)
     return path

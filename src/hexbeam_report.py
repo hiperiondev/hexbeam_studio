@@ -35,7 +35,6 @@ import csv
 import datetime
 import math
 import os
-from dataclasses import replace
 from typing import Dict, List, Optional, Tuple
 
 import matplotlib
@@ -45,9 +44,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 from hexbeam_build import Build, cutlist_rows  # noqa: E402
 from hexbeam_core import (BandEval, Design, SPREADER_ANGLES,  # noqa: E402
-                          driver_halves, freq_list, reflector_path,
-                          write_deck)
-from hexbeam_opt import OptResult, sweep_points  # noqa: E402
+                          driver_halves, reflector_path)
+from hexbeam_necmodel import final_deck_text  # noqa: E402
+from hexbeam_opt import OptResult  # noqa: E402
 from hexbeam_plans import make_plans, plan_index  # noqa: E402
 from i18n import tr  # noqa: E402
 from hexbeam_plots import (band_colors, fig_impedance, fig_pattern3d, fig_patterns,  # noqa: E402
@@ -312,15 +311,8 @@ def write_cutlist_csv(build: Build, path: str, lang: str = "es") -> str:
 def write_best_deck(design: Design, path: str) -> str:
     """Complete multi-band NEC deck (all bands, VSWR sweep + pattern at centres, on the
     same 5 degree grid as the final sweep of the report)."""
-    fl: List[float] = []
-    rp: List[float] = []
-    for b in design.active_bands():
-        fl += freq_list(b.f_lo, b.f_hi, sweep_points(b, design.settings.n_freq_final))
-        rp.append(b.f_mid)
-    fl = sorted(set(round(f, 5) for f in fl + rp))
-    fine = Design(design.bands, design.params, replace(design.settings, pattern_step_deg=5.0))
-    write_deck(fine, path, fl, rp, comment="Hexbeam Studio - final multi-band deck",
-               seg_scale=design.settings.final_scale)
+    with open(path, "w") as fh:
+        fh.write(final_deck_text(design))
     return path
 
 

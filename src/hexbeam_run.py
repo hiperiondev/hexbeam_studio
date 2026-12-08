@@ -33,7 +33,9 @@ from typing import Callable, Optional
 
 from hexbeam_build import make_build
 from hexbeam_core import Design
+from hexbeam_necmodel import NEC_MODEL_DIR
 from hexbeam_opt import OptResult, Optimizer
+from hexbeam_project import save_nec_model
 from hexbeam_report import (make_figures, write_best_deck, write_cutlist_csv, write_pdf,
                             write_text_report)
 from i18n import tr
@@ -75,6 +77,8 @@ def export_all(design: Design, result: OptResult, outdir: str,
                                      os.path.join(outdir, "hexbeam_report.txt"), lang)
     files["csv"] = write_cutlist_csv(build, os.path.join(outdir, "hexbeam_cutlist.csv"), lang)
     files["nec"] = write_best_deck(design, os.path.join(outdir, "hexbeam_best.nec"))
+    files["nec_model"] = os.path.join(outdir, NEC_MODEL_DIR)
+    save_nec_model(outdir, design)
     files["json"] = os.path.join(outdir, "hexbeam_project.json")
     with open(files["json"], "w", encoding="utf-8") as fh:
         fh.write(design.to_json())

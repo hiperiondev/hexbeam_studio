@@ -105,7 +105,7 @@ if it was not applied yet, the bands, the open tab and figure, the 3-D camera, t
 of the last simulation or optimisation). Both are written by themselves, within a second of any change in a parameter or
 a result, when a calculation ends and when the program is closed. The program always starts with the last project that
 was used; the first time it opens the Project window to create one. The reports of a project are exported by default to
-its `export/` folder. The project cannot be changed while a calculation is running. The language is part of the project;
+its `export/` folder. The `nec_model/` folder of the project always holds the complete NEC model of the last antenna, with its latest dimensions: the portable deck, the decks of the simulation and of the optimiser stages, the wire table and the dimensions and settings (`model.json`); it is rewritten whenever the design changes. The project cannot be changed while a calculation is running. The language is part of the project;
 the scale of the interface is a setting of the computer and stays in `~/.hexbeam_gui.json`.
 
 ### 1. Design
@@ -284,6 +284,7 @@ with a message.
 | `hexbeam_report.txt` | Text version of the report |
 | `hexbeam_cutlist.csv` | Cut list for spreadsheets |
 | `hexbeam_best.nec` | NEC-2 deck of the final antenna (all wires explicit, same mesh as the report) |
+| `nec_model/` | Complete NEC model (decks of the simulation and of the optimiser, `wires.csv`, `model.json`, `README.txt`) |
 | `hexbeam_project.json` | Project (bands, settings, dimensions) to reload in the GUI or with `--load` |
 | `hexbeam_plan_NN.png` | The construction sheets, one file per sheet (`NN` = sheet number) |
 | `hexbeam_*.png` | The other figures |
