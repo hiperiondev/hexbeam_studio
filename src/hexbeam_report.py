@@ -263,13 +263,14 @@ def write_text_report(design: Design, result: OptResult, build: Build, path: str
     for bb in build.bands:
         w("%-5s %-30s %9.3f %9.3f %9d" % (bb.name, T("bld.driven_half"), bb.driver_half_nec, bb.driver_half_cut, 2))
         w("%-5s %-30s %9.3f %9.3f %9d" % (bb.name, T("bld.reflector"), bb.refl_nec, bb.refl_cut, 1))
-        w("%-5s %-30s %9s %9.3f %9d" % (bb.name, T("bld.spacer"), "-", bb.spacer_len + 0.06, 2))
+        w("%-5s %-30s %9s %9.3f %9d" % (bb.name, T("bld.tipcord_d"), "-", bb.cord_d + 0.06, 2))
+        w("%-5s %-30s %9s %9.3f %9d" % (bb.name, T("bld.tipcord_r"), "-", bb.cord_r + 0.06, 2))
     for j in build.jumpers:
         w("%-5s %-30s %9.3f %9.3f %9d" % ("%s-%s" % (j.lower, j.upper), T("bld.jumper"), j.length, j.cut, 2))
     w("")
     w(T("txt.supports"))
     for it in build.items:
-        if it.kind == "spacer":
+        if it.kind == "tipcord":
             continue
         w("  %-48s x%d  %.3f m   %s" % (it.name, it.qty, it.length, it.note))
     w("")
@@ -514,9 +515,9 @@ def write_pdf(design: Design, result: OptResult, build: Build, figs: Dict[str, s
         rows.append([bb.name, L(lang, 'rep.reflector_2'), "1", "%.3f" % bb.refl_nec,
                      "<b>%.3f</b>" % bb.refl_cut, "<b>%.0f</b>" % (1000 * bb.refl_cut),
                      " + ".join("%.3f" % x for x in bb.refl_legs)])
-        rows.append([bb.name, L(lang, 'ui.cuerda_separadora_de_puntas'), "2", "-",
-                     "%.3f" % (bb.spacer_len + 0.06), "%.0f" % (1000 * (bb.spacer_len + 0.06)),
-                     L(lang, 'rep.punta_a_punta_3f_0_06_de_nudos') % bb.spacer_len])
+        for key, ln in (('bld.tipcord_d', bb.cord_d), ('bld.tipcord_r', bb.cord_r)):
+            rows.append([bb.name, L(lang, key), "2", "-", "%.3f" % (ln + 0.06), "%.0f" % (1000 * (ln + 0.06)),
+                         L(lang, 'rep.cuerda_punta_nota') % ln])
     for j in build.jumpers:
         rows.append(["%s-%s" % (j.lower, j.upper), L(lang, 'bld.jumper'), "2", "%.3f" % j.length,
                      "<b>%.3f</b>" % j.cut, "<b>%.0f</b>" % (1000 * j.cut),
@@ -543,6 +544,14 @@ def write_pdf(design: Design, result: OptResult, build: Build, figs: Dict[str, s
                      "%+.0f / %+.0f" % (100 * bb.drop_side_d, 100 * bb.drop_side_r),
                      "%.3f m" % bb.marks_rear, "%+.0f" % (100 * bb.drop_rear)])
     S.append(table(rows, [13 * mm, 30 * mm, 17 * mm, 26 * mm, 26 * mm, 22 * mm, 30 * mm, 17 * mm]))
+    S.append(Spacer(1, 4))
+    S.append(P(L(lang, 'rep.marcas_cuerdas_punta'), small))
+    S.append(Spacer(1, 3))
+    rows = [[L(lang, 'ui.banda'), L(lang, 'rep.h_cuerda_excitado'), L(lang, 'rep.h_cuerda_reflector')]]
+    for bb in build.bands:
+        rows.append([bb.name, "%.3f m / %.3f m" % (bb.marks_tie_d, bb.cord_d),
+                     "%.3f m / %.3f m" % (bb.marks_tie_r, bb.cord_r)])
+    S.append(table(rows, [13 * mm, 60 * mm, 60 * mm]))
 
     # ---- support elements ----------------------------------------------------------------
     S.append(PageBreak())
@@ -550,13 +559,13 @@ def write_pdf(design: Design, result: OptResult, build: Build, figs: Dict[str, s
     rows = [[L(lang, 'ui.elemento'), L(lang, 'ui.cant'), L(lang, 'ui.largo_m'),
              L(lang, 'rep.largo_mm'), L(lang, 'ui.observaciones')]]
     for it in build.items:
-        if it.kind == "spacer":
+        if it.kind == "tipcord":
             continue
         rows.append([it.name, str(it.qty), "<b>%.3f</b>" % it.length, "%.0f" % (1000 * it.length), it.note])
     for bb in build.bands:
-        rows.append([L(lang, 'rep.cuerda_separadora_de_puntas') + bb.name, "2",
-                     "<b>%.3f</b>" % (bb.spacer_len + 0.06), "%.0f" % (1000 * (bb.spacer_len + 0.06)),
-                     L(lang, 'rep.punta_a_punta_3f_m_nudos') % bb.spacer_len])
+        for key, ln in (('bld.tipcord_d', bb.cord_d), ('bld.tipcord_r', bb.cord_r)):
+            rows.append([L(lang, key) + " " + bb.name, "2", "<b>%.3f</b>" % (ln + 0.06),
+                         "%.0f" % (1000 * (ln + 0.06)), L(lang, 'rep.cuerda_punta_nota') % ln])
     S.append(table(rows, [58 * mm, 12 * mm, 20 * mm, 20 * mm, 70 * mm]))
     S.append(Spacer(1, 6))
     S.append(P(L(lang, 'rep.alturas_de_los_puntos_de_alimentacion_sobr'), h2))

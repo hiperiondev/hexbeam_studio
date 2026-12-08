@@ -60,8 +60,7 @@ STRINGS = {
                      "finale (tipicamente 1-2 %) con un analizzatore d'antenna.",
     "bld.one_per_bar": "1 pezzo da %.3f m per barra",
     "bld.p_cord": "Cordino (Kevlar / dacron / poliestere)",
-    "bld.p_cord_note": "%.1f m necessari (+10 %% di scorta): sostegno %.1f m, perimetro %.1f m, distanziatori "
-                       "%.1f m",
+    "bld.p_cord_note": "%.1f m necessari (+10 %% di scorta): sostegno %.1f m, perimetro %.1f m, cordini di punta %.1f m",
     "bld.p_post": "Palo centrale",
     "bld.p_spreaders": "Spreader",
     "bld.p_wire": "Filo dell'elemento %.1f mm",
@@ -74,6 +73,23 @@ STRINGS = {
     "bld.roll": "rotolo da %.0f m",
     "bld.spacer": "Cordino distanziatore delle punte",
     "bld.spacer_note": "da punta a punta %.3f m + 0.06 m di nodi",
+    "plan.s5_tie_note": "A*, D*: legatura di ogni cordino di punta su S2 e S5. Il cordino continua sulla stessa retta dell'ultimo tratto del suo filo fino allo spreader (non è perpendicolare al tubo); il segno è misurato come se il tubo fosse dritto, seguendo la curva.",
+    "plan.s5_tie_title": "Legature dei cordini di punta su S2 e S5",
+    "plan.sb_leg_t": "legatura: segno in mm",
+    "rep.cuerda_punta_nota": "lungo la retta del filo fino allo spreader; lunghezza retta %.3f m + nodi",
+    "rep.h_cuerda_reflector": "Cordino punta riflettore: segno (m) / lunghezza (m)",
+    "rep.h_cuerda_excitado": "Cordino punta alimentato: segno (m) / lunghezza (m)",
+    "rep.marcas_cuerdas_punta": "Legature dei cordini di punta su S2/S5 (il cordino prolunga il filo fino allo spreader)",
+    "plan.s5_tipcord": "cordino %s",
+    "plan.sb_tie": "legatura cordino",
+    "plan.s8_r_r": "riflettore",
+    "plan.s8_r_d": "alimentato",
+    "plan.s8_c_spacer_r": "Cordino punta riflettore (x2)",
+    "plan.sb_w_tipr": "Cordino di punta del riflettore",
+    "plan.sb_w_tipd": "Cordino di punta dell'alimentato",
+    "bld.tipcord_note": "prolunga il filo fino allo spreader: lunghezza rettilinea %.3f m + 0.06 m di nodi; segno %.0f mm",
+    "bld.tipcord_r": "Cordino di punta del riflettore",
+    "bld.tipcord_d": "Cordino di punta dell'alimentato",
     "bld.spreader": "Spreader (braccio in fibra di vetro)",
     "bld.spreader_note": "lunghezza con %.2f m dentro il morsetto del mozzo e %.2f m oltre il filo più esterno",
     "cli.bad_band": "Banda/e sconosciuta/e: %s. Bande note: %s",
@@ -107,7 +123,7 @@ STRINGS = {
     "opt.ground.real": "Terreno reale",
     "opt.l_bound": "Banda %s: %s è al suo limite %s",
     "opt.l_bound_hint": "Suggerimento: l'ottimo è limitato dal raggio massimo; provare un raggio massimo di "
-                        "%.3f m con partenza a caldo",
+                        "%.3f m e ottimizzare di nuovo (le dimensioni attuali sono il punto di partenza)",
     "opt.l_conv": "Verifica di convergenza della segmentazione",
     "opt.l_conv_warn": "La banda %s NON è convergente con la segmentazione (dZ %.1f %%, variazione ROS %.2f): "
                        "considerare il risultato approssimato",
@@ -115,9 +131,11 @@ STRINGS = {
     "opt.l_global": "Banda %s: punteggio %.3f  ra=%.3f rr=%.3f yt=%.3f gap=%.3f dz=%.3f",
     "opt.l_ground": "Terreno reale: %s, mozzo a %.1f m",
     "opt.l_joint": "Fase %s %s: punteggio %.3f -> %.3f  ra=%.3f rr=%.3f yt=%.3f gap=%.3f dz=%.3f",
+    "opt.l_kept": "Tutte le bande sono già state ottimizzate: si parte dalle loro dimensioni attuali",
+    "opt.l_phase_all": "Parte 2: ottimizzazione finale dell'antenna completa",
+    "opt.l_phase_new": "Parte 1: bande nuove (%s); le altre bande mantengono le loro dimensioni",
     "opt.l_start": "Simulazione di %d bande con %d processi paralleli",
     "opt.l_sweep": "Banda %s: %.3f-%.3f MHz, %d + %d frequenze",
-    "opt.l_warm": "Partenza a caldo dalle dimensioni attuali",
     "opt.lower": "inferiore",
     "opt.p_conv": "Verifica di convergenza",
     "opt.p_done": "Completato",
@@ -160,7 +178,7 @@ STRINGS = {
     "plan.p_perimeter": "Cordino perimetrale tra le punte degli spreader (lunghezza di taglio)",
     "plan.p_post": "Palo centrale con morsetti di alimentazione e occhielli",
     "plan.p_refl": "Filo del riflettore (uno per banda)",
-    "plan.p_spacer": "Cordino distanziatore delle punte (due per banda)",
+    "plan.p_spacer": "Cordino di punta: prolunga ogni filo fino allo spreader (quattro per banda)",
     "plan.p_spreader": "Spreader (braccio in fibra di vetro) con guidafili",
     "plan.post": "palo",
     "plan.ref_many": "Fogli %s",
@@ -182,7 +200,7 @@ STRINGS = {
                        "fili alimentati.",
     "plan.s2_c_spreaders": "Bloccare i sei tubi nel mozzo, a 60° l'uno dall'altro, con S1 e S6 verso il "
                            "fronte.",
-    "plan.s2_c_tips": "Legare i cordini distanziatori e realizzare le estremità dei fili.",
+    "plan.s2_c_tips": "Legare i cordini di punta (ognuno prolunga il suo filo fino al segno sullo spreader) e realizzare le estremità dei fili.",
     "plan.s2_c_wires": "Montare i fili di ogni banda, dalla frequenza più bassa alla più alta, nei "
                        "guidafili.",
     "plan.s2_sub": "I nove passi nell'ordine in cui conviene farli, ciascuno con il foglio che ne dà le "
@@ -194,7 +212,7 @@ STRINGS = {
     "plan.s2_t_marks": "Segnare gli spreader",
     "plan.s2_t_raise": "Sollevare, controllare, rifinire",
     "plan.s2_t_spreaders": "Montare gli spreader",
-    "plan.s2_t_tips": "Distanziatori ed estremità",
+    "plan.s2_t_tips": "Cordini di punta ed estremità",
     "plan.s2_t_wires": "Fili, prima i più lunghi",
     "plan.s2_title": "Sequenza di costruzione",
     "plan.s3_c_front": "Anteriore",
@@ -370,7 +388,7 @@ STRINGS = {
     "plan.s8_c_driven": "Metà alimentata (x2)",
     "plan.s8_c_jump": "Ponticello del bus in su (x2)",
     "plan.s8_c_refl": "Riflettore (x1)",
-    "plan.s8_c_spacer": "Cordino distanziatore (x2)",
+    "plan.s8_c_spacer": "Cordino punta alimentato (x2)",
     "plan.s8_c_total": "Filo (m)",
     "plan.s8_end": "Estremità del filo (non in scala)",
     "plan.s8_end_note": "Ogni estremità del filo supera di %s mm il suo punto del piano e si ripiega attorno "
@@ -378,30 +396,25 @@ STRINGS = {
                         "modello x %.3f + 2 estremità).",
     "plan.s8_h_cut": "taglio",
     "plan.s8_h_kn": "nodi",
-    "plan.s8_h_l": "L tra estremità",
+    "plan.s8_h_l": "lunghezza retta",
     "plan.s8_notes": "Note sulle quote",
-    "plan.s8_sp_note": "Taglio = L + nodi, in millimetri.",
-    "plan.s8_spacer_l": "cordino distanziatore",
-    "plan.s8_spacers": "Cordini distanziatori (due per banda)",
+    "plan.s8_sp_note": "Taglio = lunghezza retta + 60 mm di nodi, in millimetri. Il segno è la distanza dall'estremità interna del tubo al punto di legatura, misurata come se lo spreader fosse dritto (seguendo la curva).",
+    "plan.s8_spacer_l": "cordino di punta",
+    "plan.s8_spacers": "Cordini di punta (quattro per banda)",
     "plan.s8_stack": "Distanziamenti dei fili al vertice anteriore (scala reale delle altezze)",
     "plan.s8_stack_note": "Altezza del filo di ogni banda sopra (+) o sotto (-) il tubo nel punto B. Gli "
                           "altri punti sono nella tabella dei segni del foglio 5. Usare guidafili o "
                           "distanziali che tengano ogni filo alla sua altezza.",
-    "plan.s8_sub": "Dettagli del distanziatore, dei distanziamenti e delle estremità del filo, con l'elenco "
-                   "di taglio di tutti i fili e cordini dell'antenna in un'unica tabella.",
+    "plan.s8_sub": "Dettagli dei cordini di punta, dei distanziamenti e delle estremità del filo, con l'elenco di taglio di tutti i fili e cordini dell'antenna in un'unica tabella.",
     "plan.s8_tail": "ripiegato e legato",
     "plan.s8_tip": "Estremità di uno spreader laterale (pianta, non in scala)",
-    "plan.s8_tip_note": "L'estremità A dell'alimentato e l'estremità D del riflettore stanno ai lati del "
-                        "tubo e sono legate tra loro con il cordino distanziatore di lunghezza L (tabella "
-                        "sotto); tiene separati i due elementi.",
+    "plan.s8_tip_note": "L'estremità A dell'alimentato e l'estremità D del riflettore sono legate ciascuna con il proprio cordino, che segue la stessa retta dell'ultimo tratto del filo fino allo spreader (non è perpendicolare al tubo). In ogni punto di legatura è indicato il segno in mm dall'estremità interna del tubo, misurato come se fosse dritto (seguendo la curva).",
     "plan.s8_title": "Dettagli ed elenco di taglio completo",
     "plan.s8_to_leg": "verso il punto successivo",
     "plan.s8_tube": "asse del tubo",
     "plan.s8_vertex": "punto del piano",
     "plan.sb_cut": "Elenco di taglio",
-    "plan.sb_cut_note": "Taglio = lunghezza del modello x %.3f + 2 x %s mm. La lunghezza del modello è la "
-                        "somma dei tratti disegnati in pianta; il taglio del distanziatore è la lunghezza "
-                        "tra le estremità più 60 mm di nodi.",
+    "plan.sb_cut_note": "Taglio = lunghezza del modello x %.3f + 2 x %s mm. La lunghezza del modello è la somma dei tratti disegnati in pianta; il taglio di ogni cordino di punta è la sua lunghezza retta più 60 mm di nodi.",
     "plan.sb_h_cutl": "taglio (mm)",
     "plan.sb_h_nec": "modello (mm)",
     "plan.sb_h_pt": "Punto",
@@ -410,20 +423,16 @@ STRINGS = {
     "plan.sb_how": "Come montare questa banda",
     "plan.sb_leg_d": "elemento alimentato (due metà)",
     "plan.sb_leg_r": "riflettore",
-    "plan.sb_leg_s": "cordino distanziatore (lunghezza)",
+    "plan.sb_leg_s": "cordino di punta",
     "plan.sb_n1": "Montare le bande dalla frequenza più bassa alla più alta: questa è la banda %d di %d.",
     "plan.sb_n2": "S2 e S5 portano le estremità A e D, S1 e S6 i vertici B, S3 e S4 i gomiti E del "
                   "riflettore; il filo passa in un guidafilo in ogni punto.",
     "plan.sb_n3": "Tagliare secondo l'elenco e tenere il filo lungo: la rifinitura finale è di solito 1-2 %% "
                   "di una metà alimentata (da %s a %s mm). Accorciare entrambe le metà in modo uguale con un "
                   "analizzatore d'antenna.",
-    "plan.sb_n4": "Legare per ultimi i cordini distanziatori, così che le estremità A e D restino "
-                  "distanziate della misura disegnata.",
+    "plan.sb_n4": "Legare per ultimi i cordini di punta: ognuno segue la retta del suo filo fino allo spreader e si lega al segno indicato in pianta.",
     "plan.sb_points": "Punti sugli spreader",
-    "plan.sb_points_note": "Segni come nel foglio 5 (lungo il tubo, dall'estremità interna); il raggio è la "
-                           "distanza orizzontale dall'asse del palo. C e C' sono i morsetti di "
-                           "alimentazione, z è la loro altezza sopra il mozzo; F esiste solo in un "
-                           "riflettore a W.",
+    "plan.sb_points_note": "Segni come nel foglio 5 (lungo il tubo, dall'estremità interna, misurati come se fosse dritto seguendo la curva); il raggio è la distanza orizzontale dall'asse del palo. C e C' sono i morsetti di alimentazione, z è la loro altezza sopra il mozzo; F esiste solo in un riflettore a W. Le righe A* e D* sono le legature dei cordini di punta.",
     "plan.sb_post": "palo",
     "plan.sb_sub": "Intervallo di progetto %.3f-%.3f MHz. Banda %d di %d nell'ordine di installazione (prima "
                    "i fili più lunghi). Vista in pianta con la lunghezza di ogni tratto, la posizione di "
@@ -447,8 +456,7 @@ STRINGS = {
     "plan.use_band": "Tagliare e montare i fili di questa banda: ogni tratto, i punti sugli spreader e le "
                      "lunghezze di taglio.",
     "plan.use_cords": "Tagliare i cordini di sostegno e controllare la curvatura degli spreader.",
-    "plan.use_details": "Dettagli dei distanziatori di punta, delle distanze e dei capi dei fili, con "
-                        "l'elenco di taglio dell'intera antenna.",
+    "plan.use_details": "Dettagli dei cordini di punta, delle distanze e dei capi dei fili, con l'elenco di taglio dell'intera antenna.",
     "plan.use_frame": "Tracciare l'esagono a terra e squadrarlo con le misure indicate.",
     "plan.use_hub": "Preparare il mozzo e le sei sedi degli spreader prima di ogni altra cosa.",
     "plan.use_marks": "Segnare ogni tubo spreader: stampare questo foglio e tenerlo sul banco di lavoro.",
@@ -496,8 +504,8 @@ STRINGS = {
     "rep.centro_poste": "centro palo",
     "rep.conv_warn": "ATTENZIONE: almeno una banda non è convergente con la segmentazione, quindi la sua "
                      "impedenza e la sua risonanza dipendono dalla mesh. Aumentare la scala finale della mesh "
-                     "(per esempio a 3) e ottimizzare di nuovo con partenza a caldo, oppure confermare con un "
-                     "secondo risolutore, e tarare l'antenna sul posto.",
+                     "(per esempio a 3) e ottimizzare di nuovo (le dimensioni attuali sono il punto di partenza), "
+                     "oppure confermare con un secondo risolutore, e tarare l'antenna sul posto.",
     "rep.cuerda_separadora_de_puntas": "Cordino distanziatore delle punte ",
     "rep.desde_la_base_del_poste_m": "Dalla base del palo (m)",
     "rep.desperdicio": "Scarto",
@@ -661,8 +669,8 @@ STRINGS = {
     "txt.conv": "Convergenza %-4s dZ=%5.1f %%  dROS=%.2f  ROS %.2f -> %.2f  %s",
     "txt.conv_warn": "ATTENZIONE: almeno una banda non è convergente con la segmentazione, quindi la sua "
                      "impedenza e la sua risonanza dipendono dalla mesh. Aumentare la scala finale della mesh "
-                     "(per esempio a 3) e ottimizzare di nuovo con partenza a caldo, oppure confermare con un "
-                     "secondo risolutore, e tarare l'antenna sul posto.",
+                     "(per esempio a 3) e ottimizzare di nuovo (le dimensioni attuali sono il punto di partenza), "
+                     "oppure confermare con un secondo risolutore, e tarare l'antenna sul posto.",
     "txt.cutlist": "LISTA DI TAGLIO (metri)",
     "txt.env_free": "Ambiente: spazio libero",
     "txt.env_real": "Ambiente: terreno reale (%s: eps=%.0f, sigma=%.4f), altezza del mozzo %.1f m",
@@ -692,7 +700,6 @@ STRINGS = {
     "ui.alambre_del_elemento": "Filo dell'elemento",
     "ui.altura_del_plato_sobre_el_suelo_m": "Altezza del mozzo dal suolo (m)",
     "ui.arco_del_spreader_c_z_cr2": "Arco dello spreader c (z = c·r²)",
-    "ui.arranque_desde_dimensiones_actuales": "Parti dalle dimensioni attuali",
     "ui.dims_kept": "Le dimensioni ottimizzate sono state conservate, ma la valutazione finale è fallita. Simulare la geometria attuale per vederne i risultati.",
     "ui.fast_ground": "Modello di terreno più rapido nella ricerca dell'ottimizzatore (fase B)",
     "ui.aun_no_hay_datos_para_este_grafico": "Non ci sono ancora dati per questo grafico.",
@@ -851,7 +858,10 @@ HELP = {
     "band_use": "Spuntare le bande che l'antenna deve coprire. Ogni banda attiva aggiunge un elemento "
                 "alimentato e un riflettore annidati sugli stessi sei spreader. Più bande significano più "
                 "interazione tra gli elementi e un'ottimizzazione più lenta; con 5 o più bande usare la "
-                "qualità «normale» o «approfondita».",
+                "qualità «normale» o «approfondita». Una banda spuntata dopo un'ottimizzazione riceve le "
+                "proprie dimensioni iniziali e viene ottimizzata per prima; le bande già ottimizzate mantengono "
+                "le loro e alla fine si ottimizza l'intera antenna insieme. Solo «Calcola le dimensioni iniziali» "
+                "le azzera.",
     "band_w": "Peso della banda nella funzione obiettivo (predefinito 1.0). Un valore più alto fa sì che "
               "l'ottimizzatore favorisca quella banda nei compromessi; 0.5 la rilassa, 2.0 la favorisce. "
               "Non modifica le dimensioni iniziali.",
@@ -964,9 +974,6 @@ HELP = {
                    "scansioni finali, la verifica di convergenza e il deck esportato usano sempre il "
                    "terreno di Sommerfeld, quindi ogni numero riportato è esatto. Lasciarlo disattivato per "
                    "le bande più basse su un palo basso.",
-    "warm": "Avviare l'ottimizzazione dalle dimensioni attualmente presenti nel progetto (per esempio dopo "
-            "aver caricato un progetto salvato) invece che dal modello empirico. La ricerca globale viene "
-            "saltata ed esegue solo l'affinamento locale.",
     "wire_dia": "Diametro del conduttore in mm (senza isolamento). Influisce su risonanza, larghezza di "
                 "banda e perdite; 2.0 mm (≈12 AWG) è tipico. Un filo più spesso aumenta la larghezza di "
                 "banda ma anche il peso sostenuto dagli spreader.",

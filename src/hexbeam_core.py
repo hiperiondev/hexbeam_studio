@@ -81,7 +81,7 @@ import subprocess
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import MISSING, dataclass, field, asdict, fields
+from dataclasses import MISSING, dataclass, field, asdict, fields, replace
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -173,6 +173,9 @@ class BandParams:
     dz: float = 0.0  # vertical spacing to the next higher-frequency band of the stack (m);
                      # 0 = ``Settings.stack_pitch_m``.  A free variable of the optimiser, ``z`` follows
                      # from it (``assign_heights``); the highest-frequency band has none
+    tuned: bool = False  # True once the optimiser has tuned the band together with the rest of the antenna;
+                         # False for the empirical starting geometry.  A tuned band keeps its dimensions
+                         # when the optimiser runs again; the others are searched from their starting point
 
 
 
@@ -274,8 +277,10 @@ class Design:
     def from_json(text: str) -> "Design":
         """Load a project.  Keys unknown to this version are ignored; band
         parameters that are incomplete are dropped (they are regenerated from the
-        template).  A project written by a newer version, or one holding a value of
-        the wrong type or outside a closed choice, is rejected with ``ValueError``."""
+        template).  A band saved without the ``tuned`` mark counts as tuned unless its
+        dimensions are the starting geometry.  A project written by a newer version, or one
+        holding a value of the wrong type or outside a closed choice, is rejected with
+        ``ValueError``."""
         d = json.loads(text)
         if not isinstance(d, dict):
             raise ValueError("not a Hexbeam Studio project")
@@ -350,6 +355,13 @@ class Design:
                 raise ValueError("project field %r must be one of %s" % (k, ", ".join(choices[k])))
             setattr(st, k, v)
         des.settings = st
+        untagged = [k for k, v in d.get("params", {}).items()
+                    if k in des.params and isinstance(v, dict) and "tuned" not in v]
+        if untagged:        # saved without the flag: the dimensions count as tuned unless they are the starting geometry
+            template = initial_params(des)
+            for k in untagged:
+                t = template.get(k)
+                des.params[k].tuned = t is None or not same_dimensions(des.params[k], t)
         return des
 
 
@@ -365,12 +377,12 @@ GROUND_SETTINGS = ("ground_eps", "ground_sigma", "hub_height_m")    # of no cons
 
 def simulation_key(design: Design) -> str:
     """Text that changes whenever a result simulated from ``design`` would change: the
-    limits of the active bands, their dimensions and the settings of ``SIMULATION_SETTINGS``.
-    Two designs with the same key give the same simulation results."""
+    limits of the active bands, their dimensions (not their ``tuned`` flag) and the settings of
+    ``SIMULATION_SETTINGS``.  Two designs with the same key give the same simulation results."""
     st = asdict(design.settings)
     return json.dumps({
         "bands": [(b.name, b.f_lo, b.f_hi) for b in design.active_bands()],
-        "params": {b.name: asdict(design.params[b.name])
+        "params": {b.name: {k: v for k, v in asdict(design.params[b.name]).items() if k != "tuned"}
                    for b in design.active_bands() if b.name in design.params},
         "settings": {k: st[k] for k in SIMULATION_SETTINGS
                      if st["ground"] == "real" or k not in GROUND_SETTINGS},
@@ -435,6 +447,32 @@ def initial_params(design: Design) -> Dict[str, BandParams]:
                                  yt_r=0.93 * rb, gap=0.185 * rb, z=0.0)
     assign_heights(design, out)
     return out
+
+
+def same_dimensions(a: BandParams, b: BandParams) -> bool:
+    """True when two bands have the same radii, tip distances and tip gap (to rounding)."""
+    return all(math.isclose(getattr(a, n), getattr(b, n), rel_tol=1e-9, abs_tol=1e-12)
+               for n in ("ra", "yt_d", "rr", "yt_r", "gap"))
+
+
+def complete_params(design: Design, params: Optional[Dict[str, BandParams]] = None
+                    ) -> Tuple[Dict[str, BandParams], List[str]]:
+    """
+    Independent copy of ``params`` (default: ``design.params``) in which every active band
+    that has no dimensions yet gets the empirical starting geometry of ``initial_params``
+    (scaled with the whole set of active bands).  The dimensions of every other band, the
+    deactivated ones included, are copied as they are; only the stack heights are computed
+    again, because a new band takes its place in the stack.  Returns the completed dictionary
+    and the names of the bands that were added.
+    """
+    out = {k: replace(v) for k, v in (design.params if params is None else params).items()}
+    added = [b.name for b in design.active_bands() if b.name not in out]
+    if added:
+        template = initial_params(design)
+        for name in added:
+            out[name] = template[name]
+    assign_heights(design, out)
+    return out, added
 
 
 def assign_heights(design: Design, params: Dict[str, BandParams]) -> None:

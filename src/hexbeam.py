@@ -57,7 +57,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i18n  # noqa: E402
 from i18n import tr  # noqa: E402
 from hexbeam_core import (BAND_DB, Band, Design, GROUND_PRESETS, Settings,  # noqa: E402
-                          WIRE_PRESETS, assign_heights, default_bands, find_nec2c, initial_params,
+                          WIRE_PRESETS, complete_params, default_bands, find_nec2c,
                           validate_geometry, validate_settings)
 from hexbeam_opt import EtaClock, simulate_current  # noqa: E402
 from hexbeam_run import QUALITY, export_all, optimise  # noqa: E402
@@ -105,8 +105,6 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--simulate-only", action="store_true",
                     help="simulate the loaded/initial geometry without optimising")
     ap.add_argument("--quality", choices=list(QUALITY), default="normal")
-    ap.add_argument("--warm", action="store_true",
-                    help="start the optimisation from the dimensions of the loaded project")
     for flag, typ, attr, hlp in OPTIONS:
         ap.add_argument(flag, type=typ, default=None, dest=attr, choices=CHOICES.get(attr),
                         help="%s (default %s)" % (hlp, getattr(D, attr)))
@@ -207,10 +205,7 @@ def main(argv=None) -> int:
         elif frac >= 0:
             print("%s [%3.0f%%] %s" % (clock.stamp(), 100 * frac, msg), flush=True)
 
-    if not design.params or any(b.name not in design.params for b in design.active_bands()):
-        design.params = initial_params(design)
-    else:
-        assign_heights(design, design.params)       # the geometry options may have changed
+    design.params = complete_params(design)[0]      # bands without dimensions get the starting geometry
     bad = validate_geometry(design)
     if bad:
         print(tr(lang, "opt.err_geom") % (bad[0],))
@@ -218,7 +213,7 @@ def main(argv=None) -> int:
     if args.simulate_only:
         result = simulate_current(design, cb)
     else:
-        result = optimise(design, args.quality, cb, warm=args.warm)
+        result = optimise(design, args.quality, cb)
     files = export_all(design, result, args.out, design.settings.lang, cb)
     print("%s %s" % (clock.stamp(), tr(lang, "cli.done") % os.path.abspath(args.out)))
     for k in ("pdf", "txt", "csv", "nec", "json"):

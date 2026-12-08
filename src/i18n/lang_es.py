@@ -59,8 +59,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
                   '(típicamente 1-2 %) con un analizador de antenas.',
  'bld.one_per_bar': '1 pieza de %.3f m por barra',
  'bld.p_cord': 'Cuerda (Kevlar / dacrón / poliéster)',
- 'bld.p_cord_note': '%.1f m necesarios (+10 %% de reserva): tirantes %.1f m, perímetro %.1f m, separadores '
-                    '%.1f m',
+ 'bld.p_cord_note': '%.1f m necesarios (+10 %% de reserva): tirantes %.1f m, perímetro %.1f m, cuerdas de punta %.1f m',
  'bld.p_post': 'Poste central',
  'bld.p_spreaders': 'Spreaders',
  'bld.p_wire': 'Alambre del elemento %.1f mm',
@@ -73,6 +72,23 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'bld.roll': 'rollo de %.0f m',
  'bld.spacer': 'Cuerda separadora de puntas',
  'bld.spacer_note': 'de punta a punta %.3f m + 0.06 m de nudos',
+ 'plan.s5_tie_note': 'A*, D*: amarre de cada cuerda de punta en S2 y S5. La cuerda continúa en la misma recta del último tramo de su hilo hasta el spreader (no es perpendicular al tubo); la marca se mide como si el tubo fuese recto, siguiendo la curva.',
+ 'plan.s5_tie_title': 'Amarres de las cuerdas de punta en S2 y S5',
+ 'plan.sb_leg_t': 'amarre: marca en mm',
+ 'rep.cuerda_punta_nota': 'recta del hilo hasta el spreader; largo recto %.3f m + nudos',
+ 'rep.h_cuerda_reflector': 'Cuerda punta reflector: marca (m) / largo (m)',
+ 'rep.h_cuerda_excitado': 'Cuerda punta excitado: marca (m) / largo (m)',
+ 'rep.marcas_cuerdas_punta': 'Amarres de las cuerdas de punta en S2/S5 (la cuerda prolonga el hilo hasta el spreader)',
+ 'plan.s5_tipcord': 'cuerda %s',
+ 'plan.sb_tie': 'amarre cuerda',
+ 'plan.s8_r_r': 'reflector',
+ 'plan.s8_r_d': 'excitado',
+ 'plan.s8_c_spacer_r': 'Cuerda punta reflector (x2)',
+ 'plan.sb_w_tipr': 'Cuerda de punta del reflector',
+ 'plan.sb_w_tipd': 'Cuerda de punta del excitado',
+ 'bld.tipcord_note': 'prolonga el hilo hasta el spreader: largo recto %.3f m + 0.06 m de nudos; marca %.0f mm',
+ 'bld.tipcord_r': 'Cuerda de punta del reflector',
+ 'bld.tipcord_d': 'Cuerda de punta del excitado',
  'bld.spreader': 'Spreader (brazo de fibra de vidrio)',
  'bld.spreader_note': 'largo con %.2f m dentro de la abrazadera del plato y %.2f m más allá del hilo más '
                       'externo',
@@ -107,7 +123,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'opt.ground.real': 'Suelo real',
  'opt.l_bound': 'Banda %s: %s está en su cota %s',
  'opt.l_bound_hint': 'Sugerencia: el óptimo está limitado por el radio máximo; pruebe un radio máximo de '
-                     '%.3f m con arranque desde las dimensiones actuales',
+                     '%.3f m y optimice de nuevo (las dimensiones actuales son el punto de partida)',
  'opt.l_conv': 'Verificación de convergencia de la segmentación',
  'opt.l_conv_warn': 'La banda %s NO converge con la segmentación (dZ %.1f %%, cambio de ROE %.2f): tome el '
                     'resultado como aproximado',
@@ -115,9 +131,11 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'opt.l_global': 'Banda %s: puntaje %.3f  ra=%.3f rr=%.3f yt=%.3f gap=%.3f dz=%.3f',
  'opt.l_ground': 'Suelo real: %s, plato a %.1f m',
  'opt.l_joint': 'Etapa %s %s: puntaje %.3f -> %.3f  ra=%.3f rr=%.3f yt=%.3f gap=%.3f dz=%.3f',
+ 'opt.l_kept': 'Todas las bandas ya fueron optimizadas: se parte de sus dimensiones actuales',
+ 'opt.l_phase_all': 'Fase 2: optimización final de la antena completa',
+ 'opt.l_phase_new': 'Fase 1: bandas nuevas (%s); las demás bandas conservan sus dimensiones',
  'opt.l_start': 'Simulando %d bandas con %d procesos en paralelo',
  'opt.l_sweep': 'Banda %s: %.3f-%.3f MHz, %d + %d frecuencias',
- 'opt.l_warm': 'Arranque desde las dimensiones actuales',
  'opt.lower': 'inferior',
  'opt.p_conv': 'Verificación de convergencia',
  'opt.p_done': 'Terminado',
@@ -160,7 +178,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'plan.p_perimeter': 'Cuerda perimetral entre puntas de spreaders (largo de corte)',
  'plan.p_post': 'Poste central con terminales de alimentación y ojales',
  'plan.p_refl': 'Hilo del reflector (uno por banda)',
- 'plan.p_spacer': 'Cuerda separadora de puntas (dos por banda)',
+ 'plan.p_spacer': 'Cuerda de punta: prolonga cada hilo hasta el spreader (cuatro por banda)',
  'plan.p_spreader': 'Spreader (brazo de fibra de vidrio) con guías de hilo',
  'plan.post': 'poste',
  'plan.ref_many': 'Hojas %s',
@@ -179,7 +197,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
                     'nada.',
  'plan.s2_c_raise': 'Levante la antena, mida la ROE en cada banda y recorte por igual los hilos excitados.',
  'plan.s2_c_spreaders': 'Sujete los seis tubos en el plato, a 60° entre sí, con S1 y S6 hacia el frente.',
- 'plan.s2_c_tips': 'Ate las cuerdas separadoras de puntas y haga los extremos de los hilos.',
+ 'plan.s2_c_tips': 'Ate las cuerdas de punta (prolongan cada hilo hasta su marca en el spreader) y haga los extremos de los hilos.',
  'plan.s2_c_wires': 'Coloque los hilos de cada banda, de la frecuencia más baja a la más alta, por las '
                     'guías.',
  'plan.s2_sub': 'Los nueve pasos en el orden en que conviene hacerlos, cada uno con la hoja que da sus '
@@ -191,7 +209,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'plan.s2_t_marks': 'Marque los spreaders',
  'plan.s2_t_raise': 'Levante, controle, ajuste',
  'plan.s2_t_spreaders': 'Coloque los spreaders',
- 'plan.s2_t_tips': 'Separadores y extremos',
+ 'plan.s2_t_tips': 'Cuerdas de punta y extremos',
  'plan.s2_t_wires': 'Hilos, primero los largos',
  'plan.s2_title': 'Secuencia de construcción',
  'plan.s3_c_front': 'Delantero',
@@ -366,7 +384,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'plan.s8_c_driven': 'Mitad excitada (x2)',
  'plan.s8_c_jump': 'Puente de bus hacia arriba (x2)',
  'plan.s8_c_refl': 'Reflector (x1)',
- 'plan.s8_c_spacer': 'Cuerda separadora (x2)',
+ 'plan.s8_c_spacer': 'Cuerda punta excitado (x2)',
  'plan.s8_c_total': 'Hilo (m)',
  'plan.s8_end': 'Extremo del hilo (sin escala)',
  'plan.s8_end_note': 'Cada extremo del hilo pasa %s mm más allá de su punto del plano y se dobla alrededor '
@@ -374,30 +392,25 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
                      '+ 2 extremos).',
  'plan.s8_h_cut': 'corte',
  'plan.s8_h_kn': 'nudos',
- 'plan.s8_h_l': 'L entre puntas',
+ 'plan.s8_h_l': 'largo recto',
  'plan.s8_notes': 'Notas sobre las cotas',
- 'plan.s8_sp_note': 'Corte = L + nudos, en milímetros.',
- 'plan.s8_spacer_l': 'cuerda separadora',
- 'plan.s8_spacers': 'Cuerdas separadoras de puntas (dos por banda)',
+ 'plan.s8_sp_note': 'Corte = largo recto + 60 mm de nudos, en milímetros. La marca es la distancia desde el extremo interior del tubo hasta el amarre, medida como si el spreader fuese recto (siguiendo la curva).',
+ 'plan.s8_spacer_l': 'cuerda de punta',
+ 'plan.s8_spacers': 'Cuerdas de punta (cuatro por banda)',
  'plan.s8_stack': 'Separaciones de los hilos en el vértice delantero (escala real de alturas)',
  'plan.s8_stack_note': 'Altura del hilo de cada banda sobre (+) o bajo (-) el tubo en el punto B. Los demás '
                        'puntos están en la tabla de marcas de la hoja 5. Use guías o separadores que '
                        'mantengan cada hilo a su altura.',
- 'plan.s8_sub': 'Detalles del separador de puntas, de las separaciones y de los extremos del hilo, con la '
-                'lista de corte de todos los hilos y cuerdas de la antena en una sola tabla.',
+ 'plan.s8_sub': 'Detalles de las cuerdas de punta, de las separaciones y de los extremos del hilo, con la lista de corte de todos los hilos y cuerdas de la antena en una sola tabla.',
  'plan.s8_tail': 'doblado y atado',
  'plan.s8_tip': 'Punta de un spreader lateral (planta, sin escala)',
- 'plan.s8_tip_note': 'La punta A del excitado y la punta D del reflector cuelgan a ambos lados del tubo y se '
-                     'atan entre sí con la cuerda separadora de largo L (tabla de abajo); mantiene separados '
-                     'los dos elementos.',
+ 'plan.s8_tip_note': 'La punta A del excitado y la punta D del reflector se atan cada una con su propia cuerda, que sigue la misma recta del último tramo del hilo hasta llegar al spreader (no es perpendicular al tubo). En cada punto de amarre se indica la marca en mm desde el extremo interior del tubo, medida como si fuese recto (siguiendo la curva).',
  'plan.s8_title': 'Detalles y lista de corte completa',
  'plan.s8_to_leg': 'hacia el siguiente punto',
  'plan.s8_tube': 'eje del tubo',
  'plan.s8_vertex': 'punto del plano',
  'plan.sb_cut': 'Lista de corte',
- 'plan.sb_cut_note': 'Corte = largo del modelo x %.3f + 2 x %s mm. El largo del modelo es la suma de los '
-                     'tramos dibujados en la planta; el corte del separador es el largo entre puntas más 60 '
-                     'mm de nudos.',
+ 'plan.sb_cut_note': 'Corte = largo del modelo x %.3f + 2 x %s mm. El largo del modelo es la suma de los tramos dibujados en la planta; el corte de cada cuerda de punta es su largo recto más 60 mm de nudos.',
  'plan.sb_h_cutl': 'corte (mm)',
  'plan.sb_h_nec': 'modelo (mm)',
  'plan.sb_h_pt': 'Punto',
@@ -406,18 +419,15 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'plan.sb_how': 'Cómo colocar esta banda',
  'plan.sb_leg_d': 'elemento excitado (dos mitades)',
  'plan.sb_leg_r': 'reflector',
- 'plan.sb_leg_s': 'cuerda separadora de puntas (largo)',
+ 'plan.sb_leg_s': 'cuerda de punta',
  'plan.sb_n1': 'Coloque las bandas de la frecuencia más baja a la más alta: ésta es la banda %d de %d.',
  'plan.sb_n2': 'S2 y S5 llevan las puntas A y D, S1 y S6 los vértices B, S3 y S4 los codos E del reflector; '
                'el hilo pasa por una guía en cada punto.',
  'plan.sb_n3': 'Corte según la lista y deje el hilo largo: el ajuste final suele ser de 1-2 %% de una mitad '
                'excitada (%s a %s mm). Recorte ambas mitades por igual con un analizador de antenas.',
- 'plan.sb_n4': 'Ate al final las cuerdas separadoras de puntas, para que las puntas A y D queden separadas '
-               'por la distancia dibujada.',
+ 'plan.sb_n4': 'Ate al final las cuerdas de punta: cada una sigue la recta de su hilo hasta el spreader y se amarra en la marca indicada en la planta.',
  'plan.sb_points': 'Puntos en los spreaders',
- 'plan.sb_points_note': 'Marcas como en la hoja 5 (a lo largo del tubo, desde su extremo interior); el radio '
-                        "es la distancia horizontal desde el eje del poste. C y C' son los terminales de "
-                        'alimentación, z es su altura sobre el plato; F existe solo en un reflector en W.',
+ 'plan.sb_points_note': "Marcas como en la hoja 5 (a lo largo del tubo, desde su extremo interior, medidas como si fuese recto siguiendo la curva); el radio es la distancia horizontal desde el eje del poste. C y C' son los terminales de alimentación, z es su altura sobre el plato; F existe solo en un reflector en W. Las filas A* y D* son los amarres de las cuerdas de punta.",
  'plan.sb_post': 'poste',
  'plan.sb_sub': 'Rango de diseño %.3f-%.3f MHz. Banda %d de %d en el orden de instalación (primero los hilos '
                 'más largos). Vista en planta con el largo de cada tramo, la posición de cada punto en los '
@@ -441,8 +451,7 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'plan.use_band': 'Corte y coloque los hilos de esta banda: cada tramo, los puntos en los spreaders y los '
                   'largos de corte.',
  'plan.use_cords': 'Corte los tirantes de sostén y compruebe la curvatura de los spreaders.',
- 'plan.use_details': 'Detalles de los separadores de punta, las separaciones y los extremos de hilo, con la '
-                     'lista de corte de toda la antena.',
+ 'plan.use_details': 'Detalles de las cuerdas de punta, las separaciones y los extremos de hilo, con la lista de corte de toda la antena.',
  'plan.use_frame': 'Trace el hexágono en el suelo y escuádrelo con las medidas indicadas.',
  'plan.use_hub': 'Prepare el plato central y los seis asientos de los spreaders antes que nada.',
  'plan.use_marks': 'Marque cada tubo spreader: imprima esta hoja y téngala en el banco de trabajo.',
@@ -488,8 +497,8 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'rep.centro_poste': 'centro poste',
  'rep.conv_warn': 'AVISO: al menos una banda no converge con la segmentación, por lo que su impedancia y su '
                   'resonancia dependen de la malla. Suba la escala final de la malla (por ejemplo a 3) y '
-                  'optimice de nuevo con arranque desde las dimensiones actuales, o confirme con otro '
-                  'solver, y ajuste la antena en el lugar.',
+                  'optimice de nuevo (las dimensiones actuales son el punto de partida), o confirme con '
+                  'otro solver, y ajuste la antena en el lugar.',
  'rep.cuerda_separadora_de_puntas': 'Cuerda separadora de puntas ',
  'rep.desde_la_base_del_poste_m': 'Desde la base del poste (m)',
  'rep.desperdicio': 'Desperdicio',
@@ -650,8 +659,8 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'txt.conv': 'Convergencia %-4s dZ=%5.1f %%  dROE=%.2f  ROE %.2f -> %.2f  %s',
  'txt.conv_warn': 'AVISO: al menos una banda no converge con la segmentación, por lo que su impedancia y su '
                   'resonancia dependen de la malla. Suba la escala final de la malla (por ejemplo a 3) y '
-                  'optimice de nuevo con arranque desde las dimensiones actuales, o confirme con otro '
-                  'solver, y ajuste la antena en el lugar.',
+                  'optimice de nuevo (las dimensiones actuales son el punto de partida), o confirme con '
+                  'otro solver, y ajuste la antena en el lugar.',
  'txt.cutlist': 'LISTA DE CORTE (metros)',
  'txt.env_free': 'Entorno: espacio libre',
  'txt.env_real': 'Entorno: suelo real (%s: eps=%.0f, sigma=%.4f), altura del plato %.1f m',
@@ -681,7 +690,6 @@ STRINGS = {'bld.cord': 'Tirante del extremo superior del poste al spreader',
  'ui.alambre_del_elemento': 'Alambre del elemento',
  'ui.altura_del_plato_sobre_el_suelo_m': 'Altura del plato sobre el suelo (m)',
  'ui.arco_del_spreader_c_z_cr2': 'Arco del spreader c (z = c·r²)',
- 'ui.arranque_desde_dimensiones_actuales': 'Partir de las dimensiones actuales',
  'ui.dims_kept': 'Se conservaron las dimensiones optimizadas, pero falló su evaluación final. Simule la geometría actual para ver sus resultados.',
  'ui.fast_ground': 'Modelo de suelo más rápido en la búsqueda del optimizador (etapa B)',
  'ui.aun_no_hay_datos_para_este_grafico': 'Aún no hay datos para este gráfico.',
@@ -833,7 +841,9 @@ HELP = {'band_hi': 'Frecuencia superior del segmento a optimizar, en MHz. Un seg
  'band_use': 'Marca las bandas que la antena debe cubrir. Cada banda activa añade un elemento excitado y un '
              'reflector anidados en los mismos seis brazos. Más bandas implican más interacción entre '
              'elementos y una optimización más lenta; con 5 o más bandas conviene usar calidad «normal» o '
-             '«thorough».',
+             '«thorough». Una banda marcada después de una optimización recibe sus propias dimensiones '
+             'iniciales y se optimiza primero; las bandas ya optimizadas conservan las suyas y al final se '
+             'optimiza toda la antena en conjunto. Solo «Calcular dimensiones iniciales» las reinicia.',
  'band_w': 'Peso de la banda en la función objetivo (por defecto 1.0). Un valor mayor hace que el '
            'optimizador priorice esa banda cuando hay compromisos; 0.5 la relaja, 2.0 la privilegia. No '
            'cambia las dimensiones iniciales.',
@@ -939,9 +949,6 @@ HELP = {'band_hi': 'Frecuencia superior del segmento a optimizar, en MHz. Un seg
                 'rápido y casi idéntico si la antena está a más de un cuarto de onda sobre el suelo. El pulido final (etapa C), '
                 'los barridos finales, la verificación de convergencia y el deck exportado usan siempre Sommerfeld, así que '
                 'todos los números del informe son exactos. Déjelo apagado para las bandas más bajas en un mástil bajo.',
- 'warm': 'Inicia la optimización con las dimensiones actuales del proyecto (por ejemplo tras cargar un '
-         'diseño guardado) en lugar de la plantilla empírica. Se omite la búsqueda global y solo se hace el '
-         'refinamiento local.',
  'wire_dia': 'Diámetro del conductor en mm (sin aislación). Afecta la resonancia, el ancho de banda y las '
              'pérdidas; 2.0 mm (≈12 AWG) es un valor habitual. Un alambre más grueso aumenta el ancho de '
              'banda pero también el peso colgado de los brazos.',

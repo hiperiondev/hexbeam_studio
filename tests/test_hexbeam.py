@@ -42,7 +42,7 @@ import i18n  # noqa: E402
 from hexbeam_build import cutlist_rows, make_build, plan_rolls  # noqa: E402
 from hexbeam import OPTIONS, apply_options, build_parser  # noqa: E402
 from hexbeam_core import (C0_MM, deck_head, deck_tail, NULL_PRINT_DB, BandEval, Design, FreqResult, assign_heights, build_wires, segment_distances, simulation_key, symmetry_ok, default_bands, evaluate_multi,  # noqa: E402
-                          feed_levels, find_nec2c, freq_list, initial_params, parse_output,
+                          complete_params, feed_levels, find_nec2c, freq_list, initial_params, parse_output,
                           pattern_metrics, taper_lengths, validate_geometry,
                           validate_settings, vswr_from_z, write_deck, run_nec2c, nec_timeout)
 from hexbeam_run import optimise  # noqa: E402
@@ -1306,6 +1306,251 @@ class GroundModelTests(unittest.TestCase):
         self.assertFalse(Optimizer(make_design(["20m"], ground="real")).b_st.ground_rc)
 
 
+class CompleteParamsTests(unittest.TestCase):
+    """Dimensions are never reset by anything but the explicit 'initial dimensions'."""
+
+    def test_only_the_bands_without_dimensions_get_the_starting_geometry(self):
+        d = make_design(["20m", "15m", "10m"])
+        d.params["20m"].ra *= 0.9
+        d.params["20m"].tuned = True
+        kept = {n: (p.ra, p.rr, p.yt_d, p.yt_r, p.gap, p.dz, p.tuned) for n, p in d.params.items()}
+        d.bands.append(copy_band(default_bands(["17m"])[0]))
+        out, added = complete_params(d)
+        self.assertEqual(added, ["17m"])
+        for n, v in kept.items():
+            p = out[n]
+            self.assertEqual((p.ra, p.rr, p.yt_d, p.yt_r, p.gap, p.dz, p.tuned), v, n)
+        template = initial_params(d)["17m"]
+        self.assertEqual((out["17m"].ra, out["17m"].gap), (template.ra, template.gap))
+        self.assertFalse(out["17m"].tuned)
+        self.assertEqual(validate_geometry(Design(d.bands, out, d.settings)), [])
+
+    def test_the_result_shares_nothing_with_its_input(self):
+        d = make_design(["20m", "15m"])
+        out, added = complete_params(d)
+        self.assertEqual(added, [])
+        out["20m"].ra += 1.0
+        self.assertNotEqual(out["20m"].ra, d.params["20m"].ra)
+
+    def test_a_deactivated_band_keeps_its_dimensions_and_a_reactivated_one_gets_them_back(self):
+        d = make_design(["20m", "15m", "10m"])
+        d.params["15m"].ra *= 0.9
+        ra = d.params["15m"].ra
+        d.bands[1].active = False
+        out, added = complete_params(d)
+        self.assertEqual((added, out["15m"].ra), ([], ra))
+        d.bands[1].active = True
+        self.assertEqual(complete_params(d)[0]["15m"].ra, ra)
+
+    def test_the_stack_follows_the_geometry_options(self):
+        d = make_design(["20m", "15m"])
+        d.settings.stack_pitch_m = 0.2
+        out, _ = complete_params(d)
+        z = sorted(p.z for p in out.values())
+        self.assertAlmostEqual(z[1] - z[0], 0.2)
+
+    def test_the_tuned_flag_is_stored_and_does_not_change_the_simulation_key(self):
+        d = make_design(["20m", "15m"])
+        key = simulation_key(d)
+        d.params["20m"].tuned = True
+        self.assertEqual(simulation_key(d), key)
+        self.assertTrue(Design.from_json(d.to_json()).params["20m"].tuned)
+        self.assertFalse(Design.from_json(d.to_json()).params["15m"].tuned)
+
+    def test_a_project_saved_without_the_flag_counts_as_tuned_unless_it_holds_the_starting_geometry(self):
+        d = make_design(["20m", "15m"])
+        d.params["20m"].ra *= 0.9                      # an optimised band next to one still at the template
+        raw = json.loads(d.to_json())
+        for v in raw["params"].values():
+            v.pop("tuned")
+        back = Design.from_json(json.dumps(raw))
+        self.assertTrue(back.params["20m"].tuned)
+        self.assertFalse(back.params["15m"].tuned)
+        raw["params"]["15m"]["tuned"] = True            # an explicit flag is always respected
+        self.assertTrue(Design.from_json(json.dumps(raw)).params["15m"].tuned)
+
+    def test_variant_keeps_the_flag(self):
+        d = make_design(["20m", "15m"])
+        d.params["20m"].tuned = True
+        v = variant(d, "20m", vec_of(d.params["20m"]))
+        self.assertTrue(v.params["20m"].tuned)
+        self.assertFalse(variant(d, "15m", vec_of(d.params["15m"])).params["15m"].tuned)
+
+    def test_simulating_uses_the_dimensions_it_holds_and_completes_the_missing_band(self):
+        import hexbeam_opt as ho
+        d = make_design(["20m", "15m"])
+        d.params["20m"].ra *= 0.9
+        ra = d.params["20m"].ra
+        d.bands.append(copy_band(default_bands(["10m"])[0]))
+        seen = []
+
+        def stop(design, res, *a, **kw):
+            seen.append({n: p.ra for n, p in design.params.items()})
+            raise RuntimeError("stop")
+
+        saved = ho.full_sweep
+        ho.full_sweep = stop
+        try:
+            with self.assertRaises(RuntimeError):
+                simulate_current(d)
+        finally:
+            ho.full_sweep = saved
+        self.assertEqual(seen[0]["20m"], ra)
+        self.assertIn("10m", seen[0])
+        self.assertEqual(d.params["20m"].ra, ra)
+
+
+class IncrementalOptimisationTests(unittest.TestCase):
+    """Optimised bands keep their dimensions; new bands are optimised first, then the whole antenna.
+    The simulator is replaced by a function whose best ``ra`` of every band is known."""
+
+    NAMES = ["20m", "17m", "15m"]
+
+    def setUp(self):
+        self.d = make_design(self.NAMES)
+        self.d.settings.jobs = 1
+        self.target = {n: 1.1 * p.ra for n, p in self.d.params.items()}
+        self.state = {"phase": 0}
+        self.violations = []
+        self.phase1_evals = 0
+        self.stages = set()
+        self.frozen = {}                 # band -> dimensions that must not change during phase 1
+
+    def run_opt(self, cancel_after_global=False):
+        import hexbeam_opt as ho
+        st = self.state
+        events, msgs = [], []
+
+        def progress(kind, frac, msg):
+            if kind == "log":
+                msgs.append(msg)
+                if msg.startswith(tr_en("opt.l_phase_new").split("%")[0]):
+                    st["phase"] = 1
+                elif msg == tr_en("opt.l_phase_all"):
+                    st["phase"] = 2
+            else:
+                events.append(frac)
+
+        cancel = ho.threading.Event()
+        opt = ho.Optimizer(self.d, progress, cancel, n_global=4, n_top=1, passes=2, c_rounds=1, c_budget=6)
+        calls = {"global": [], "joint": []}
+        orig_global, orig_joint = opt.global_search, opt.joint
+
+        def global_search(band, f0, f1):
+            calls["global"].append(band.name)
+            orig_global(band, f0, f1)
+            if cancel_after_global:
+                cancel.set()
+
+        def joint(band, f0, f1, tag, *a):
+            calls["joint"].append((st["phase"], band.name))
+            return orig_joint(band, f0, f1, tag, *a)
+
+        opt.global_search, opt.joint = global_search, joint
+
+        def fake_eval(design, plan, patt, scale=1.0, **kw):
+            self.stages.add(opt.stage)
+            if st["phase"] == 1:
+                self.phase1_evals += 1
+                for n, vec in self.frozen.items():
+                    if vec_of(design.params[n]) != vec:
+                        self.violations.append(n)
+            out = {}
+            for n, fl in plan.items():
+                name = n.rstrip("+")
+                p = design.params[name]
+                swr = 1.05 + 40.0 * abs(p.ra - self.target[name])
+                ev = BandEval(name, list(fl), [50 + 0j] * len(fl), [swr] * len(fl))
+                ev.gain_dbi, ev.fb_db, ev.fr_worst_db = 8.0, 15.0, 15.0
+                ev.takeoff_deg, ev.az_peak_deg = 20.0, 0.0
+                out[n] = ev
+                cb = kw.get("on_done")
+                if cb:
+                    cb(len(fl), len(fl))
+            return out
+
+        saved = (ho.evaluate_multi, ho.find_nec2c, ho.symmetry_ok)
+        ho.evaluate_multi, ho.find_nec2c, ho.symmetry_ok = fake_eval, (lambda *_: "nec2c"), (lambda *_: True)
+        try:
+            res = opt.run()
+        finally:
+            ho.evaluate_multi, ho.find_nec2c, ho.symmetry_ok = saved
+        return res, calls, events, msgs
+
+    def tune(self, names, factor=0.95):
+        """Mark ``names`` as optimised before, at a distance of the best ``ra``."""
+        for n in names:
+            self.d.params[n].ra = factor * self.target[n]
+            self.d.params[n].tuned = True
+
+    def test_new_band_first_then_the_complete_antenna(self):
+        self.tune(["20m", "15m"])
+        start = {n: p.ra for n, p in self.d.params.items()}
+        del self.d.params["17m"]                                   # the band was added after the optimisation
+        self.frozen = {n: vec_of(p) for n, p in complete_params(self.d)[0].items() if n != "17m"}
+        res, calls, events, msgs = self.run_opt()
+        self.assertGreater(self.phase1_evals, 0)
+        self.assertEqual(self.violations, [])
+        self.assertEqual(calls["global"], ["17m"])
+        self.assertEqual({b for ph, b in calls["joint"] if ph == 1}, {"17m"})
+        self.assertEqual({b for ph, b in calls["joint"] if ph == 2}, set(self.NAMES))
+        self.assertLess(msgs.index(tr_en("opt.l_phase_new") % "17m"), msgs.index(tr_en("opt.l_phase_all")))
+        self.assertTrue(all(self.d.params[n].tuned for n in self.NAMES))
+        for n in ("20m", "15m"):                                   # kept, and only ever improved
+            self.assertLessEqual(abs(self.d.params[n].ra - self.target[n]), abs(start[n] - self.target[n]) + 1e-12, n)
+        template = complete_params(make_design(self.NAMES))[0]["17m"].ra
+        self.assertLess(abs(self.d.params["17m"].ra - self.target["17m"]), abs(template - self.target["17m"]))
+        self.assertEqual(events, sorted(events))
+        self.assertEqual(events[-1], 1.0)
+        self.assertFalse(res.cancelled)
+
+    def test_nothing_is_searched_from_scratch_when_every_band_was_optimised(self):
+        self.tune(self.NAMES)
+        res, calls, _events, msgs = self.run_opt()
+        self.assertEqual(calls["global"], [])
+        self.assertNotIn("A", self.stages)
+        self.assertIn(tr_en("opt.l_kept"), msgs)
+        self.assertNotIn(tr_en("opt.l_phase_all"), msgs)
+        self.assertTrue(all(self.d.params[n].tuned for n in self.NAMES))
+
+    def test_a_first_run_is_a_single_phase_over_every_band(self):
+        res, calls, events, msgs = self.run_opt()
+        self.assertEqual(calls["global"], self.NAMES)
+        self.assertEqual({ph for ph, _b in calls["joint"]}, {0})
+        self.assertFalse(any(m.startswith("Phase") for m in msgs))
+        self.assertTrue(all(self.d.params[n].tuned for n in self.NAMES))
+        self.assertEqual(events[-1], 1.0)
+
+    def test_the_candidates_of_the_pareto_front_are_those_of_the_last_phase(self):
+        self.tune(["20m", "15m"])
+        del self.d.params["17m"]
+        res, _calls, _events, _msgs = self.run_opt()
+        self.assertEqual(set(res.history), set(self.NAMES))
+
+    def test_cancelling_the_first_phase_keeps_the_dimensions_and_leaves_the_new_band_untuned(self):
+        self.tune(["20m", "15m"])
+        del self.d.params["17m"]
+        before = {n: vec_of(p) for n, p in complete_params(self.d)[0].items() if n != "17m"}
+        res, calls, _events, _msgs = self.run_opt(cancel_after_global=True)
+        self.assertTrue(res.cancelled)
+        self.assertFalse(self.d.params["17m"].tuned)
+        self.assertTrue(self.d.params["20m"].tuned and self.d.params["15m"].tuned)
+        self.assertEqual(calls["joint"], [])                       # the second phase did not start
+        for n, vec in before.items():
+            self.assertEqual(vec_of(self.d.params[n]), vec, n)
+
+    def test_the_initial_dimensions_make_every_band_new_again(self):
+        self.tune(self.NAMES)
+        self.d.params = initial_params(self.d)
+        self.assertFalse(any(p.tuned for p in self.d.params.values()))
+        _res, calls, _events, _msgs = self.run_opt()
+        self.assertEqual(calls["global"], self.NAMES)
+
+
+def tr_en(key):
+    return i18n.tr("en", key)
+
+
 class I18nTests(unittest.TestCase):
     def test_languages_have_the_same_keys(self):
         langs = i18n.available()
@@ -1450,11 +1695,13 @@ class PlansTests(unittest.TestCase):
         self.assertTrue(has(details, "%.2f" % build.wire_total))
         for k, bb in enumerate(build.bands):
             band = by_key["plan_%02d" % (8 + k)]
-            for v in (bb.driver_half_cut, bb.refl_cut, bb.spacer_len + 0.06, bb.driver_half_nec, bb.refl_nec):
+            for v in (bb.driver_half_cut, bb.refl_cut, bb.cord_d + 0.06, bb.cord_r + 0.06, bb.driver_half_nec,
+                      bb.refl_nec, bb.cord_d, bb.cord_r, bb.marks_tie_d, bb.marks_tie_r, bb.tie_d_r, bb.tie_r_r):
                 self.assertTrue(has(band, mm(v)), (bb.name, v))
             for leg in list(bb.driver_legs) + list(bb.refl_legs):
                 self.assertTrue(has(band, mm(leg)), (bb.name, leg))
-            for v in (bb.marks_front, bb.marks_side_d, bb.marks_side_r, bb.marks_rear, bb.ra, bb.rr):
+            for v in (bb.marks_front, bb.marks_side_d, bb.marks_side_r, bb.marks_rear, bb.ra, bb.rr,
+                      bb.marks_tie_d, bb.marks_tie_r):
                 self.assertTrue(has(marks, mm(v)), (bb.name, v))
             self.assertTrue(has(details, mm(bb.driver_half_cut)), bb.name)
             self.assertTrue(has(details, mm(bb.refl_cut)), bb.name)
@@ -1463,6 +1710,59 @@ class PlansTests(unittest.TestCase):
         self.assertTrue(has(by_key["plan_06"], mm(ctx.cord_len)))
         self.assertTrue(has(by_key["plan_07"], mm(ctx.perimeter_len)))
         self.assertTrue(has(by_key["plan_01"], mm(build.post_len)))
+
+    def test_tip_cords_continue_the_conductors_up_to_the_spreader(self):
+        """The cord of a wire tip is the straight continuation of the last leg of that wire (not a cord across
+        the spreader): it is collinear with the leg, ends on the axis of the side spreader and the mark is the
+        distance along the bowed tube from its inner end."""
+        from hexbeam_core import bow_arc, driver_halves, reflector_path
+        for shape in ("U", "W"):
+            for mode in ("conformal", "flat"):
+                d = make_design(["20m", "15m", "10m"], shape, mode)
+                build = make_build(d, "en")
+                st = d.settings
+                ctx = hexbeam_plans.Ctx(d, build, "en", {n.name: "#000000" for n in build.bands}, 0, 8)
+                for bb in build.bands:
+                    p = d.params[bb.name]
+                    plus, minus = driver_halves(p, st)
+                    rp = reflector_path(p, st)
+                    legs = {"d": (plus[1], plus[0]), "r": (rp[1], rp[0])}
+                    cords = hexbeam_plans.tip_cords(ctx, bb)
+                    self.assertEqual(len(cords), 4)
+                    for tc in cords:
+                        prev, tip = legs[tc["role"]]
+                        sg = 1.0 if tc["tie"][1] > 0 else -1.0
+                        # collinear with the leg (plan view): mirror the -Y half onto +Y first
+                        tx, ty = tc["tip"][0], sg * tc["tip"][1]
+                        self.assertAlmostEqual(tx, tip[0], 6)
+                        ex, ey = tc["tie"][0], sg * tc["tie"][1]
+                        cross = (tip[0] - prev[0]) * (ey - ty) - (tip[1] - prev[1]) * (ex - tx)
+                        self.assertAlmostEqual(cross, 0.0, 6, (shape, mode, bb.name, tc["name"]))
+                        self.assertAlmostEqual(ex, 0.0, 9)                         # on the axis of S2 / S5
+                        # it is not the old cord across the spreader (perpendicular to it)
+                        self.assertGreater(abs(ey - ty), 1e-3)
+                        # the cord runs on from the tip away from the rest of the wire
+                        self.assertGreater((ex - tx) * (tip[0] - prev[0]) + (ey - ty) * (tip[1] - prev[1]), 0.0)
+                    r_d, r_r = bb.tie_d_r, bb.tie_r_r
+                    self.assertAlmostEqual(bb.marks_tie_d, st.root_insert_m + bow_arc(r_d, st.bow_c)
+                                           - bow_arc(st.hub_offset_m, st.bow_c), 9)
+                    self.assertAlmostEqual(bb.marks_tie_r, st.root_insert_m + bow_arc(r_r, st.bow_c)
+                                           - bow_arc(st.hub_offset_m, st.bow_c), 9)
+                    self.assertGreater(bb.cord_d, 0.0)
+                    self.assertGreater(bb.cord_r, 0.0)
+                    self.assertLessEqual(max(r_d, r_r), build.r_out + 1e-9)          # the spreader reaches the ties
+                    self.assertLessEqual(max(bb.marks_tie_d, bb.marks_tie_r), build.spreader_len + 1e-9)
+
+    def test_cut_list_has_the_tip_cords(self):
+        build = make_build(make_design(["20m", "10m"]), "en")
+        rows = cutlist_rows(build, "en")
+        names = [r[0] for r in rows]
+        self.assertEqual(names.count(i18n.tr("en", "bld.tipcord_d")), 2)
+        self.assertEqual(names.count(i18n.tr("en", "bld.tipcord_r")), 2)
+        self.assertFalse([it for it in build.items if it.kind == "spacer"])
+        self.assertEqual(len([it for it in build.items if it.kind == "tipcord"]), 4)
+        for bb in build.bands:
+            self.assertTrue(any(r[1] == bb.name and r[3] == "%.3f" % (bb.cord_d + 0.06) for r in rows))
 
     def test_text_stays_inside_the_frame_in_every_language(self):
         for lang in i18n.available():
@@ -1798,6 +2098,50 @@ class GuiSmokeTests(unittest.TestCase):
             app.sv["pitch"].set("0.5")
             app._read()
             self.assertGreaterEqual(app.design.params[lower].z - app.design.params[upper].z, 0.5 - 1e-9)
+        finally:
+            app.destroy()
+
+    def test_ticking_a_band_after_the_dimensions_exist_gives_only_that_band_starting_dimensions(self):
+        try:
+            import hexbeam_gui
+        except ImportError:
+            self.skipTest("customtkinter missing")
+        app = hexbeam_gui.App()
+        try:
+            app.update()
+            app._set_lang("en")
+            app._calc_initial()
+            kept = app.design.params["20m"]
+            kept.ra *= 0.9
+            kept.tuned = True
+            ra = kept.ra
+            self.assertNotIn("40m", app.design.params)
+            app.bv["40m"]["a"].set(True)
+            app._on_bands()
+            self.assertFalse(app.design.params["40m"].tuned)
+            self.assertEqual((app.design.params["20m"].ra, app.design.params["20m"].tuned), (ra, True))
+        finally:
+            app.destroy()
+
+    def test_only_the_initial_dimensions_button_resets_the_dimensions(self):
+        try:
+            import hexbeam_gui
+        except ImportError:
+            self.skipTest("customtkinter missing")
+        app = hexbeam_gui.App()
+        try:
+            app.update()
+            app._set_lang("en")
+            app._calc_initial()
+            app.design.params["20m"].ra *= 0.9
+            app.design.params["20m"].tuned = True
+            ra = app.design.params["20m"].ra
+            app._read()
+            app._set_lang("es")                              # rebuilding the interface keeps them
+            self.assertEqual(app.design.params["20m"].ra, ra)
+            app._calc_initial()
+            self.assertFalse(app.design.params["20m"].tuned)
+            self.assertEqual(app.design.params["20m"].ra, initial_params(app.design)["20m"].ra)
         finally:
             app.destroy()
 

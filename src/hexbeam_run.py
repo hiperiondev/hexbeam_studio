@@ -49,11 +49,12 @@ QUALITY = {
 
 def optimise(design: Design, quality: str = "normal",
              progress: Optional[Callable[[str, float, str], None]] = None,
-             cancel: Optional[threading.Event] = None, warm: bool = False) -> OptResult:
-    """Run the full optimisation and return the result (design is updated).
-    With ``warm`` the current dimensions are the starting point."""
+             cancel: Optional[threading.Event] = None) -> OptResult:
+    """Run the full optimisation and return the result (design is updated).  The bands that were
+    optimised before keep their dimensions as the starting point; the bands without optimised
+    dimensions are tuned first (see ``hexbeam_opt``)."""
     q = QUALITY.get(quality, QUALITY["normal"])
-    opt = Optimizer(design, progress, cancel, warm=warm, **q)
+    opt = Optimizer(design, progress, cancel, **q)
     return opt.run()
 
 

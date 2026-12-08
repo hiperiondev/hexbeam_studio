@@ -105,12 +105,15 @@ trade-offs (1.0 = neutral). Under the table you can add a **custom band** (name,
 | --- | --- |
 | **Material and structure** | Element wire (copper bare, thin or thick PVC, CCS, stainless steel, aluminium; it sets the conductivity and the insulation shortening factor), wire diameter, reflector shape (**U** broadband or **W** classic), maximum radius of the lowest band (0 = automatic), spreader bow *c* (`z = c·r²`), geometry (**conformal**: wires follow the bowed spreaders; **flat**: one plane per band), minimum and maximum spacing between bands, feed gap, feed-zone segment length, final mesh scale, end allowance per wire end |
 | **Simulation environment** | Free space or real ground, ground class (poor, average, good, sea water), hub height above ground |
-| **Optimisation targets** | F/B target, target VSWR, reference impedance, search quality (*fast*, *normal*, *thorough*), faster ground model in stage B, warm start from the current dimensions, CPU workers (0 = all cores) |
+| **Optimisation targets** | F/B target, target VSWR, reference impedance, search quality (*fast*, *normal*, *thorough*), faster ground model in stage B, CPU workers (0 = all cores) |
 | **nec2c engine** | Path of the `nec2c` executable (empty = automatic: the `NEC2C` environment variable, the program folder (`src/` or the project root), `nec_win/` on Windows, then the `PATH`) |
 | **Commercial lengths** | Spreaders, centre post, wire rolls and cord rolls available in your market; whether the spreaders can be cut to size |
 
 The three buttons at the bottom are **Compute starting dimensions** (scaled template), **Load project** and
 **Save project** (`.json`). A project file with a value of the wrong type or outside its allowed choices is rejected with a message.
+
+The dimensions of the bands are kept: only **Compute starting dimensions** resets them (for every band). A band ticked after
+the dimensions exist gets starting dimensions of its own, and the bands already calculated keep theirs.
 
 Hover over any **?** icon to read its help:
 
@@ -134,8 +137,11 @@ Below it, a top view draws the hexagon with the six spreaders (S1-S6), the drive
 
 ![Simulate / Optimise tab](docs/images/en/05_simulate.png)
 
-- **Simulate current geometry** runs nec2c on the dimensions as they are (the starting dimensions if there are none).
-- **Optimise dimensions** runs the full optimiser with the quality chosen in *Design*. **Cancel** stops the search; the dimensions reached so far still get the final sweep (without the convergence check).
+- **Simulate current geometry** runs nec2c on the dimensions as they are (a band that has none gets the starting dimensions).
+- **Optimise dimensions** runs the full optimiser with the quality chosen in *Design*. The bands optimised before start from
+  their current dimensions and never go back to the template. When bands were added after an optimisation, the log shows two
+  phases: phase 1 optimises only the new bands (the others stay as they are) and phase 2 optimises the complete antenna, so
+  the earlier optimisations are refined, not lost. **Cancel** stops the search; the dimensions reached so far still get the final sweep (without the convergence check).
   If the final sweep fails, the optimised dimensions are kept in the project and can be evaluated with *Simulate current geometry*.
 - The progress bar shows the stage and the estimated remaining time.
 - The **results table** gives, per band: minimum and maximum VSWR inside the segment, bandwidth with VSWR < 2, gain
@@ -222,8 +228,8 @@ python3 hexbeam_studio.py --cli --bands 20m,17m,15m,12m,10m --out result --quali
 # re-simulate a saved project without optimising
 python3 hexbeam_studio.py --cli --load result/hexbeam_project.json --simulate-only --out result
 
-# continue optimising from a saved project
-python3 hexbeam_studio.py --cli --load result/hexbeam_project.json --warm --quality thorough --out result
+# continue optimising from a saved project (its optimised dimensions are the starting point)
+python3 hexbeam_studio.py --cli --load result/hexbeam_project.json --quality thorough --out result
 
 # custom band and Italian reports
 python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang it --out result
@@ -235,7 +241,7 @@ python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 
 | `--bands`, `--custom-band NAME:FLO:FHI` | Bands to cover (default `20m,17m,15m,12m,10m`) and extra bands |
 | `--out DIR` | Output folder (default `hexbeam_out`) |
 | `--load FILE` | Load a project; its bands and values are kept, only options given explicitly override them |
-| `--simulate-only`, `--warm` | Simulate without optimising; start the optimisation from the loaded dimensions |
+| `--simulate-only` | Simulate without optimising |
 | `--quality fast\|normal\|thorough` | Search effort |
 | `--ground free\|real`, `--ground-class`, `--height` | Environment (`Poor`, `Average`, `Good`, `Sea water`) and hub height (m) |
 | `--wire`, `--wire-dia` | Wire preset and diameter (mm) |
@@ -276,9 +282,16 @@ impedance. Cut lengths include the feed-bus jumpers.
 knees, `|y|` of the tips, tip-to-tip gap and `dz`, the vertical distance to the next higher-frequency band of the stack (the
 highest-frequency band is the reference and has no `dz`). `dz` is searched between `--stack-pitch` and `--stack-max`, so element lengths and the
 distances between the antennas of each band are optimised together on the complete structure. If a radial dimension of the
-lowest band ends on its upper bound, the log suggests a larger maximum radius to continue with `--warm`. The search runs in three
+lowest band ends on its upper bound, the log suggests a larger maximum radius to optimise again from the current dimensions. The search runs in three
 stages: A (free space, coarse mesh, band by band), B (every band together at the regular mesh over the requested ground; a single
 band takes part only over a real ground) and C (polish at the final scale).
+
+The dimensions already optimised are never reset by an optimisation. Each band carries a *tuned* mark (stored in the project)
+that is set when the optimiser has tuned it together with the rest of the antenna. Bands that are not tuned (the first run,
+or after *Compute starting dimensions*) go through all three stages. When tuned and new bands are mixed, phase 1 runs the three
+stages for the new bands only, with the tuned bands present in the structure but unchanged, and phase 2 runs stages B and C
+over every band starting from its current dimensions. Projects saved without the mark count as tuned unless their dimensions are
+still the starting template.
 
 **Feed zone and mesh.** The source gap, the tapered wires next to it and the vertical bus segments share one length
 (`Settings.feed_zone_h_m`, 0.03 m by default, divided by the segmentation scale, never below 8 wire radii). Away from the feed zone, wires use the

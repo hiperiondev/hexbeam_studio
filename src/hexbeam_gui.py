@@ -50,7 +50,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hexbeam_run import QUALITY, export_all, optimise  # noqa: E402
 from hexbeam_build import Build, make_build  # noqa: E402
 from hexbeam_core import (BAND_DB, GROUND_PRESETS, WIRE_PRESETS, Band, Design,  # noqa: E402
-                          assign_heights, default_bands, find_nec2c, initial_params,
+                          complete_params, default_bands, find_nec2c, initial_params,
                           simulation_key, validate_geometry, validate_settings)
 from hexbeam_opt import EtaClock, OptResult, simulate_current  # noqa: E402
 from hexbeam_plans import make_plans  # noqa: E402
@@ -231,7 +231,6 @@ class App(ctk.CTk):
         self.plan_sig: Optional[Tuple[str, str]] = None     # (design JSON, language) the sheets belong to
         self.plan_cur = 0                                   # index of the sheet on display
         self._quality = "normal"
-        self._warm = False
         self.out_path = os.path.join(os.path.expanduser("~"), "hexbeam_out")
         self.band3d = ""
         self.view3d = "iso"            # camera preset of the 3-D antenna
@@ -379,7 +378,8 @@ class App(ctk.CTk):
             lo = tk.StringVar(value="%.3f" % b.f_lo)
             hi = tk.StringVar(value="%.3f" % b.f_hi)
             w = tk.StringVar(value="%.1f" % b.weight)
-            ctk.CTkCheckBox(left, text="", variable=a, width=24).grid(row=row, column=0, padx=6, pady=2)
+            ctk.CTkCheckBox(left, text="", variable=a, width=24, command=self._on_bands).grid(
+                row=row, column=0, padx=6, pady=2)
             ctk.CTkLabel(left, text=name).grid(row=row, column=1, padx=4)
             ctk.CTkEntry(left, textvariable=lo, width=78).grid(row=row, column=2, padx=3)
             ctk.CTkEntry(left, textvariable=hi, width=78).grid(row=row, column=3, padx=3)
@@ -478,12 +478,6 @@ class App(ctk.CTk):
         ctk.CTkCheckBox(f, text=self.t('ui.fast_ground'),
                         variable=self.sv["fast_ground"]).pack(side="left")
         self._help(f, "fast_ground").pack(side="left", padx=8)
-        self.sv["warm"] = tk.BooleanVar(value=self._warm)
-        f = ctk.CTkFrame(right, fg_color="transparent")
-        f.pack(fill="x", padx=6, pady=2)
-        ctk.CTkCheckBox(f, text=self.t('ui.arranque_desde_dimensiones_actuales'),
-                        variable=self.sv["warm"]).pack(side="left")
-        self._help(f, "warm").pack(side="left", padx=8)
         line(self.t('ui.nucleos_de_cpu_0_auto'), entry("jobs", st.jobs))
         sect(self.t('ui.motor_nec2c'))
         f = ctk.CTkFrame(right, fg_color="transparent")
@@ -528,6 +522,15 @@ class App(ctk.CTk):
         self._build_ui()
         self.tabs.set(self.t('ui.diseno'))
 
+    def _on_bands(self) -> None:
+        """A band was ticked or unticked.  When dimensions exist, the bands that have none get the
+        starting geometry (the others keep theirs) and the dimension views are redrawn."""
+        if self._busy() or not self.design.params:
+            return
+        self._read()
+        if self.read_ok:
+            self._refresh_all()
+
     def _browse_nec(self) -> None:
         p = filedialog.askopenfilename(title="nec2c")
         if p:
@@ -543,7 +546,7 @@ class App(ctk.CTk):
         return out
 
     def _read(self) -> Design:
-        """Copy the widgets into self.design (keeps the optimised params).  Every
+        """Copy the widgets into self.design (keeps the dimensions of every band).  Every
         value is parsed first, so an invalid entry leaves the design untouched."""
         st = self.design.settings
         self.read_ok = True
@@ -575,7 +578,6 @@ class App(ctk.CTk):
             return self.design
         if self.sv:
             self._quality = self.sv["quality"].get()
-            self._warm = bool(self.sv["warm"].get())
         out_dir = getattr(self, "out_dir", None)
         if out_dir is not None:
             self.out_path = out_dir.get()
@@ -612,7 +614,8 @@ class App(ctk.CTk):
             st.stock_cord_roll_m = stocks["stock_cord"]
             st.spreader_cuttable = bool(self.sv["cuttable"].get())
             st.fast_ground_search = bool(self.sv["fast_ground"].get())
-            assign_heights(self.design, self.design.params)    # the stack follows the geometry options
+            if self.design.params:      # the new bands get the starting geometry, the others keep theirs
+                self.design.params = complete_params(self.design)[0]
         st.lang = self.lang
         return self.design
 
@@ -974,8 +977,7 @@ class App(ctk.CTk):
         if not self._check_ready():
             return
         d = copy.deepcopy(self.design)
-        if not d.params or any(b.name not in d.params for b in d.active_bands()):
-            d.params = initial_params(d)
+        d.params = complete_params(d)[0]
         bad = validate_geometry(d)
         if bad:
             messagebox.showerror("Hexbeam", self.t("opt.err_geom") % (bad[0],))
@@ -1002,10 +1004,8 @@ class App(ctk.CTk):
         if not self._check_ready():
             return
         d = copy.deepcopy(self.design)
-        warm = bool(self.sv["warm"].get()) and all(b.name in d.params for b in d.active_bands())
-        if not warm:
-            d.params = initial_params(d)
-        bad = validate_geometry(d) if d.params else []
+        d.params = complete_params(d)[0]
+        bad = validate_geometry(d)
         if bad:
             messagebox.showerror("Hexbeam", self.t("opt.err_geom") % (bad[0],))
             return
@@ -1025,7 +1025,7 @@ class App(ctk.CTk):
 
         def work():
             try:
-                res = optimise(d, q, cb, self.cancel_ev, warm)
+                res = optimise(d, q, cb, self.cancel_ev)
                 self.q.put(("done", res))
             except Exception as e:  # noqa: BLE001
                 # a failure after the search (the final sweep) still leaves the optimised dimensions in ``d``
@@ -1197,13 +1197,13 @@ class App(ctk.CTk):
                             "%.3f" % bb.driver_half_cut, " + ".join("%.3f" % x for x in bb.driver_legs)))
                 cut.append((bb.name, self.t('bld.reflector'), 1, "%.3f" % bb.refl_nec, "%.3f" % bb.refl_cut,
                             " + ".join("%.3f" % x for x in bb.refl_legs)))
-                cut.append((bb.name, self.t('ui.cuerda_separadora_de_puntas'), 2, "-",
-                            "%.3f" % (bb.spacer_len + 0.06), ""))
+                cut.append((bb.name, self.t('bld.tipcord_d'), 2, "-", "%.3f" % (bb.cord_d + 0.06), ""))
+                cut.append((bb.name, self.t('bld.tipcord_r'), 2, "-", "%.3f" % (bb.cord_r + 0.06), ""))
             for j in self.build.jumpers:
                 cut.append(("%s-%s" % (j.lower, j.upper), self.t('bld.jumper'), 2,
                             "%.3f" % j.length, "%.3f" % j.cut, ""))
             for it in self.build.items:
-                if it.kind != "spacer":
+                if it.kind != "tipcord":
                     sup.append((it.name, it.qty, "%.3f" % it.length, it.note))
             for pl in self.build.purchase:
                 buy.append((pl.item, pl.stock, pl.qty, "%.1f" % pl.waste_pct, pl.cuts))

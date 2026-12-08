@@ -27,12 +27,21 @@ the feed bus, isolated reflectors, one segmentation basis (``Design.seg_freq``).
 
 The flow:
 
-  1. empirical starting geometry (template scaled by wavelength), or the current
-     dimensions when a warm start is requested;
-  2. stage A (free space, coarse segmentation): for every band, from the lowest
-     one, a Latin-hypercube sweep followed by a compass search, with ALL the other
-     bands present (focus band: full frequency sweep, the others: three
-     frequencies so that damage done to the neighbours is penalised);
+  1. starting geometry: the dimensions the design already holds, plus the empirical
+     starting geometry (template scaled by wavelength) for every band that has none.
+     A band is *tuned* (``BandParams.tuned``) once the optimiser has optimised it together
+     with the rest of the antenna.  The dimensions of a tuned band are never reset: a new
+     run only improves them.  The bands that are not tuned (the first run, a band added
+     later, the result of "initial dimensions") are searched from their starting geometry.
+     When tuned and new bands are mixed there are two phases: first the new bands alone
+     (stages A, B and C, the tuned bands are in the structure but keep their dimensions),
+     then the complete antenna (stages B and C, every band starting from its current
+     dimensions).  When no band is tuned there is one phase over all bands; when all are
+     tuned, only the second one;
+  2. stage A (free space, coarse segmentation), only for the bands that are not tuned:
+     for every band, from the lowest one, a Latin-hypercube sweep followed by a compass
+     search, with ALL the other bands present (focus band: full frequency sweep, the
+     others: three frequencies so that damage done to the neighbours is penalised);
   3. stage B: the same "focus + context" refinement, repeated for several passes
      (over the requested ground when ``b_real`` is set, which is the default for
      every quality; free space otherwise).  A single band only goes through it when
@@ -72,8 +81,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 import numpy as np
 
 from hexbeam_core import (Band, BandEval, BandParams, Design, assign_heights, auto_rmax,
-                          close_wire_threshold, evaluate_multi, find_nec2c, freq_list,
-                          initial_params, symmetry_ok, validate_geometry, validate_settings)
+                          close_wire_threshold, complete_params, evaluate_multi, find_nec2c,
+                          freq_list, symmetry_ok, validate_geometry, validate_settings)
 from i18n import tr
 
 ProgressCb = Optional[Callable[[str, float, str], None]]
@@ -197,7 +206,7 @@ def variant(design: Design, name: str, vec: List[float]) -> Design:
                design.settings)
     old = d.params[name]
     d.params[name] = BandParams(vec[0], vec[2], vec[1], vec[2], vec[3], old.z,
-                                vec[4] if len(vec) > 4 else old.dz)
+                                vec[4] if len(vec) > 4 else old.dz, old.tuned)
     assign_heights(d, d.params)
     return d
 
@@ -334,7 +343,7 @@ class Optimizer:
                  cancel: Optional[threading.Event] = None,
                  n_global: int = 96, n_top: int = 3, passes: int = 2,
                  refine_min_step: float = 0.004, c_rounds: int = 2,
-                 c_budget: int = 96, b_real: bool = True, warm: bool = False):
+                 c_budget: int = 96, b_real: bool = True):
         self.design = design
         self.st = design.settings
         self.lang = design.settings.lang
@@ -347,7 +356,6 @@ class Optimizer:
         self.c_rounds = c_rounds
         self.c_budget = c_budget
         self.b_real = b_real
-        self.warm = warm
         self.jobs = default_jobs(self.st)
         self._gate = threading.BoundedSemaphore(self.jobs)   # nec2c processes running at once <= jobs
         self.result = OptResult(design)
@@ -555,27 +563,22 @@ class Optimizer:
         hist = self.result.history.setdefault(name, [])
         cur = [min(hi[i], max(lo[i], x)) for i, x in enumerate(vec_of(self.work.params[name]))]
         rng = random.Random(1234 + int(band.f_mid * 100))
-        if self.warm:
-            self._begin(frac0, frac1, self._t("opt.p_refine", name, 1, 1), 100)
-            tops = [(self._score_vec(self.work, band, cur, self.st.n_freq_opt, COARSE,
-                                     hist, self.jobs)[0], cur)]
-        else:
-            vecs = [cur] + self._lhs_valid(self.work, band, lo, hi, self.n_global, rng)
-            self._begin(frac0, frac1, self._t("opt.p_global", name, len(vecs)),
-                        len(vecs) + 100 * self.n_top)
-            res = self._batch(self.work, band, vecs, 3, COARSE, hist)
-            if self.cancel.is_set() or not res:
-                return
-            res.sort(key=lambda t: t[0])
-            tops = []
-            for s, v in res:
-                if all(max(abs(v[k] - t[1][k]) for k in range(len(v))) > 0.04 * rb
-                       for t in tops):
-                    tops.append((s, v))
-                if len(tops) >= self.n_top:
-                    break
-            tops = [(self._score_vec(self.work, band, v, self.st.n_freq_opt, COARSE,
-                                     hist, self.jobs)[0], v) for _, v in tops]
+        vecs = [cur] + self._lhs_valid(self.work, band, lo, hi, self.n_global, rng)
+        self._begin(frac0, frac1, self._t("opt.p_global", name, len(vecs)),
+                    len(vecs) + 100 * self.n_top)
+        res = self._batch(self.work, band, vecs, 3, COARSE, hist)
+        if self.cancel.is_set() or not res:
+            return
+        res.sort(key=lambda t: t[0])
+        tops = []
+        for s, v in res:
+            if all(max(abs(v[k] - t[1][k]) for k in range(len(v))) > 0.04 * rb
+                   for t in tops):
+                tops.append((s, v))
+            if len(tops) >= self.n_top:
+                break
+        tops = [(self._score_vec(self.work, band, v, self.st.n_freq_opt, COARSE,
+                                 hist, self.jobs)[0], v) for _, v in tops]
         best_v, best_s = tops[0][1], 1e9
         for k, (s, v) in enumerate(tops):
             if self.cancel.is_set():
@@ -620,6 +623,59 @@ class Optimizer:
                 self._pool.shutdown(wait=True)
                 self._pool = None
 
+    def _phase_units(self, targets: int, cold: bool, joint: bool) -> int:
+        """Progress units of one phase: a global search per band that is not tuned, ``passes``
+        joint searches per band (stage B) and ``c_rounds`` of them again (stage C)."""
+        return (targets if cold else 0) + (self.passes * targets if joint else 0) + targets * self.c_rounds
+
+    def _tune(self, targets: List[Band], cold: bool, joint: bool, done: int, units: int) -> int:
+        """One phase over ``targets``: the other active bands are part of the structure and keep
+        their dimensions.  Stage A (global search) runs only when ``cold``; stage B when ``joint``;
+        stage C always.  ``done`` is the number of progress units used so far, out of ``units``;
+        returns the new count."""
+        nt = len(targets)
+        if cold:
+            self.stage = "A"
+            self.work.settings = self.free_st
+            for b in targets:                        # stage A (lowest band first)
+                if self.cancel.is_set():
+                    break
+                self.global_search(b, done / units, (done + 1) / units)
+                done += 1
+            assign_heights(self.work, self.work.params)
+        if joint:
+            self.stage = "B"
+            self.work.settings = self.b_st if (self.b_real and self.real) else self.free_st
+            for ps in range(self.passes):            # stage B
+                order = list(reversed(targets)) if ps % 2 == 0 else list(targets)
+                gain = 0.0
+                for b in order:
+                    if self.cancel.is_set():
+                        break
+                    gain += self.joint(b, done / units, (done + 1) / units, "B%d" % (ps + 1),
+                                       1.0, 0.05, 260)
+                    done += 1
+                if gain < SETTLED and ps < self.passes - 1:
+                    done += (self.passes - 1 - ps) * nt      # settled: later passes would not move
+                    break
+        self.stage = "C"
+        self.work.settings = self.st
+        if self.real:
+            self._log(self._t("opt.l_ground", self.st.ground_class, self.st.hub_height_m))
+        for rd in range(self.c_rounds):              # stage C: full resolution polish
+            order = list(targets) if rd % 2 == 0 else list(reversed(targets))
+            gain = 0.0
+            for b in order:
+                if self.cancel.is_set():
+                    break
+                gain += self.joint(b, done / units, (done + 1) / units, "C%d" % (rd + 1),
+                                   self.st.final_scale, 0.025, self.c_budget)
+                done += 1
+            if gain < SETTLED and rd < self.c_rounds - 1:
+                done += (self.c_rounds - 1 - rd) * nt
+                break
+        return done
+
     def _run(self) -> OptResult:
         d = self.design
         if not find_nec2c(self.st.nec2c):
@@ -631,15 +687,7 @@ class Optimizer:
         if self.st.symmetry:
             symmetry_ok(find_nec2c(self.st.nec2c))      # one check before the worker threads start
         bands = d.active_bands()
-        complete = bool(d.params) and all(b.name in d.params for b in bands)
-        start = ({k: replace(v) for k, v in d.params.items()} if (self.warm and complete)
-                 else initial_params(d))
-        if not (self.warm and complete):
-            self.warm = False
-        else:
-            self._log(self._t("opt.l_warm"))
-        self.work.params = start
-        assign_heights(self.work, self.work.params)
+        self.work.params = complete_params(d)[0]    # the bands without dimensions get the starting geometry
         bad = validate_geometry(self.work)
         if bad:
             raise ValueError(self._t("opt.err_geom", bad[0]))
@@ -647,51 +695,29 @@ class Optimizer:
         if not all(e.ok for e in probe.values()):
             raise RuntimeError(self._t("opt.err_sim") % next(
                 (e.note for e in probe.values() if e.note), "nec2c"))
-        nb = len(bands)
+        fresh = [b for b in bands if not self.work.params[b.name].tuned]
+        if fresh and len(fresh) < len(bands):
+            phases = [(fresh, True), (bands, False)]    # the new bands first, then the whole antenna
+        else:
+            if not fresh:
+                self._log(self._t("opt.l_kept"))
+            phases = [(bands, bool(fresh))]
         # stage B couples the bands, and moves the search onto the real ground before the polish
-        joint_stage = nb > 1 or (self.b_real and self.real)
-        units = nb + (self.passes * nb if joint_stage else 0) + nb * self.c_rounds + 1
+        joint_stage = len(bands) > 1 or (self.b_real and self.real)
+        units = 1 + sum(self._phase_units(len(t), cold, joint_stage) for t, cold in phases)
         done = 0
-
-        self.stage = "A"
-        self.work.settings = self.free_st
-        for b in bands:                          # stage A (lowest band first)
+        for k, (targets, cold) in enumerate(phases):
             if self.cancel.is_set():
                 break
-            self.global_search(b, done / units, (done + 1) / units)
-            done += 1
-        assign_heights(self.work, self.work.params)
-        if joint_stage:
-            self.stage = "B"
-            self.work.settings = self.b_st if (self.b_real and self.real) else self.free_st
-            for ps in range(self.passes):        # stage B
-                order = list(reversed(bands)) if ps % 2 == 0 else list(bands)
-                gain = 0.0
-                for b in order:
-                    if self.cancel.is_set():
-                        break
-                    gain += self.joint(b, done / units, (done + 1) / units, "B%d" % (ps + 1),
-                                       1.0, 0.05, 260)
-                    done += 1
-                if gain < SETTLED and ps < self.passes - 1:
-                    done += (self.passes - 1 - ps) * nb      # settled: later passes would not move
-                    break
-        self.stage = "C"
-        self.work.settings = self.st
-        if self.real:
-            self._log(self._t("opt.l_ground", self.st.ground_class, self.st.hub_height_m))
-        for rd in range(self.c_rounds):          # stage C: full resolution polish
-            order = list(bands) if rd % 2 == 0 else list(reversed(bands))
-            gain = 0.0
-            for b in order:
-                if self.cancel.is_set():
-                    break
-                gain += self.joint(b, done / units, (done + 1) / units, "C%d" % (rd + 1),
-                                   self.st.final_scale, 0.025, self.c_budget)
-                done += 1
-            if gain < SETTLED and rd < self.c_rounds - 1:
-                done += (self.c_rounds - 1 - rd) * nb
-                break
+            if len(phases) > 1:
+                self._log(self._t("opt.l_phase_new", ", ".join(b.name for b in targets)) if k == 0
+                          else self._t("opt.l_phase_all"))
+            if k > 0:
+                self.result.history.clear()        # the candidates and the Pareto fronts are those of the last phase
+            done = self._tune(targets, cold, joint_stage, done, units)
+            if not self.cancel.is_set():
+                for b in targets:
+                    self.work.params[b.name].tuned = True
         d.params = self.work.params
         self.result.cancelled = self.cancel.is_set()
         self._final_span = (done / units, 1.0)
@@ -954,15 +980,14 @@ def convergence_check(design: Design, result: OptResult, jobs: int = 2,
 
 
 def simulate_current(design: Design, progress: ProgressCb = None) -> OptResult:
-    """Simulate the design as it is (no optimisation)."""
+    """Simulate the design as it is (no optimisation).  The dimensions it holds are used as they
+    are; a band without dimensions gets the starting geometry."""
     lang = design.settings.lang
     errs = validate_settings(design)
     if errs:
         raise ValueError("; ".join(tr(lang, k) % a if a else tr(lang, k) for k, a in errs))
     res = OptResult(design)
-    if not design.params or any(b.name not in design.params for b in design.active_bands()):
-        design.params = initial_params(design)
-    assign_heights(design, design.params)
+    design.params = complete_params(design)[0]      # only the bands without dimensions get the starting geometry
     bad = validate_geometry(design)
     if bad:
         raise ValueError(tr(lang, "opt.err_geom") % (bad[0],))

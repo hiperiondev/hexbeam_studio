@@ -517,6 +517,27 @@ def plan_band(ax, ctx: Ctx, bb: BandBuild, lw: float = 1.5, only_color: Optional
     ax.plot([q[0] for q in rp], [q[1] for q in rp], color=c, lw=lw, ls=(0, (4, 2)), zorder=z)
 
 
+def tip_cords(ctx: Ctx, bb: BandBuild) -> List[Dict[str, object]]:
+    """The four tip cords of a band (plan coordinates x, y).
+
+    Each cord is the straight continuation of the last leg of its conductor, from the wire tip up to the
+    axis of the side spreader (S2 for y > 0, S5 for y < 0).  Every entry holds the tip point ``tip``, the point
+    ``tie`` where the cord meets the spreader, ``role`` (``d`` driven / ``r`` reflector), ``name`` (A*, A'*, D*,
+    D'*), the ``mark`` (distance along the spreader from its inner end, as if it were straight, in metres) and
+    the straight ``length`` of the cord."""
+    st = ctx.st
+    p = ctx.design.params[bb.name]
+    plus, minus = driver_halves(p, st)
+    rp = reflector_path(p, st)
+    out: List[Dict[str, object]] = []
+    for role, name, tips, r, mk, ln in (("d", "A", (plus[0], minus[0]), bb.tie_d_r, bb.marks_tie_d, bb.cord_d),
+                                        ("r", "D", (rp[0], rp[-1]), bb.tie_r_r, bb.marks_tie_r, bb.cord_r)):
+        for sg, tip in ((1, tips[0]), (-1, tips[1])):
+            out.append(dict(role=role, name=name + ("*" if sg > 0 else "'*"), tip=(tip[0], tip[1]),
+                            tie=(0.0, sg * r), mark=mk, length=ln))
+    return out
+
+
 def front_geometry(ctx: Ctx, bb: BandBuild):
     """Driven halves and reflector of a band as (horizontal = y, height) polylines of the front view."""
     st = ctx.st
@@ -596,9 +617,9 @@ def _sheet_assembly(ctx: Ctx, num: int) -> Sheet:
         p = ctx.design.params[bb.name]
         plus, minus = driver_halves(p, st)
         rp = reflector_path(p, st)
-        for pa, pd in ((plus[0], rp[0]), (minus[0], rp[-1])):
-            a_, d_ = uv(pa[0], pa[1]), uv(pd[0], pd[1])
-            ax.plot([a_[0], d_[0]], [a_[1], d_[1]], color=CORD, lw=0.9, zorder=5)
+        for tc in tip_cords(ctx, bb):
+            a_, t_ = uv(*tc["tip"]), uv(*tc["tie"])
+            ax.plot([a_[0], t_[0]], [a_[1], t_[1]], color=CORD, lw=0.9, zorder=5)
     ax.add_patch(Circle((0, 0), 0.10 * R, fc="#2f3b49", ec="#1d2631", lw=0.8, zorder=7))
     ax.annotate("", xy=(0, 0.93 * R * 0.97), xytext=(0, 0.32 * R), annotation_clip=False,
                 arrowprops=dict(arrowstyle="-|>", color=INK, lw=0.9, mutation_scale=7))
@@ -626,8 +647,8 @@ def _sheet_assembly(ctx: Ctx, num: int) -> Sheet:
     rr_ = [uv(q[0], q[1]) for q in rp]
     m_ = mid(rr_[1], rr_[2])
     balloon(ax, m_, (m_[0], m_[1] - 0.2 * R), 7)
-    d_ = uv(rp[0][0], rp[0][1])
-    m_ = mid(a_, d_)
+    tc0 = tip_cords(ctx, bw)[0]
+    m_ = mid(uv(*tc0["tip"]), uv(*tc0["tie"]))
     balloon(ax, m_, (m_[0] - 0.20 * R, m_[1] - 0.18 * R), 8)
     scale_bar(ax, s, -1.56 * R, -1.0 * R, 1.0)
 
@@ -673,7 +694,7 @@ def _sheet_assembly(ctx: Ctx, num: int) -> Sheet:
     rows.append(["5", T("plan.p_perimeter"), "6", mm(ctx.perimeter_len), "7"])
     rows.append(["6", T("plan.p_driven"), str(2 * nb), T("plan.see_bands"), bands_sheets])
     rows.append(["7", T("plan.p_refl"), str(nb), T("plan.see_bands"), bands_sheets])
-    rows.append(["8", T("plan.p_spacer"), str(2 * nb), T("plan.see_details"), str(ctx.total)])
+    rows.append(["8", T("plan.p_spacer"), str(4 * nb), T("plan.see_details"), str(ctx.total)])
     rows.append(["9", T("plan.p_bus"), str(2 * len(b.jumpers)), ", ".join(jl) if jl else "-", "4"])
     rows.append(["10", T("plan.p_coax"), "1", T("plan.p_coax_sz"), "4"])
     nguides = next((h[1] for h in b.hardware if h[0] == T("bld.hw_guides")), 0)
@@ -883,13 +904,19 @@ def _strip(ax, ctx: Ctx, kind: str, x0: float, y0: float, width: float) -> None:
     ent = _marks_of(ctx, kind)
     rc = ctx.rc
     cord_m = ctx.mark(rc)
-    pts = [(m, lab, col, fill, False) for lab, m, _, _, col, fill in ent]
-    pts.append((cord_m, T("plan.s5_cord"), CORD, True, True))
+    pts = [(m, lab, col, fill, 0) for lab, m, _, _, col, fill in ent]
+    pts.append((cord_m, T("plan.s5_cord"), CORD, True, 1))
+    if kind == "side":                                      # where the tip cords meet the spreader
+        for bb in ctx.build.bands:
+            pts.append((bb.marks_tie_d, "%s A*" % bb.name, ctx.cols[bb.name], True, 2))
+            pts.append((bb.marks_tie_r, "%s D*" % bb.name, ctx.cols[bb.name], False, 2))
     pts.sort(key=lambda t: t[0])
     xs = stagger([X(p[0]) for p in pts], 0.115)
     for (m, lab, col, fill, sq), xl in zip(pts, xs):
-        if sq:
+        if sq == 1:
             ax.plot([X(m)], [y0], "s", ms=4.6, mfc=col, mec=INK, mew=0.6, zorder=8)
+        elif sq == 2:
+            ax.plot([X(m)], [y0], "D", ms=4.8, mfc=col if fill else "white", mec=INK, mew=0.7, zorder=8)
         else:
             ax.plot([X(m)], [y0], "o", ms=5.4, mfc=col if fill else "white", mec=col, mew=1.5, zorder=8)
         ax.plot([X(m), xl], [y0 + th / 2 + 0.01, y0 + th / 2 + 0.11], color=col, lw=0.7, zorder=7)
@@ -955,7 +982,7 @@ def _sheet_marks(ctx: Ctx, num: int) -> Sheet:
     y = sh.paragraph(PAD, y, wfull, T("plan.s5_cordnote") % (mm(ctx.mark(ctx.rc)), mm(ctx.rc)), fs=6.5, color=INK)
     y -= 0.06
     y = sh.heading(PAD, y, T("plan.s5_how"), wfull)
-    items = [T("plan.s5_n1"), T("plan.s5_n2"), T("plan.s5_n3"),
+    items = [T("plan.s5_n1"), T("plan.s5_n2"), T("plan.s5_n3"), T("plan.s5_tie_note"),
              T("plan.s5_n4") % (mm(axis_m), mm(st.root_insert_m), mm(st.hub_offset_m))]
     sh.bullets(PAD, y, wfull, items, fs=6.6)
     return sh
@@ -1180,7 +1207,8 @@ def _sheet_band(ctx: Ctx, num: int, bb: BandBuild, order: int) -> Sheet:
     # key of the line styles and the front arrow, in sheet coordinates above the view
     sh.text(PAD, y - 0.02, "\u2501\u2501 %s" % T("plan.sb_leg_d"), 6.3, col, bold=True)
     sh.text(PAD + 2.35, y - 0.02, "\u2504\u2504 %s" % T("plan.sb_leg_r"), 6.3, col, bold=True)
-    sh.text(PAD + 3.95, y - 0.02, "\u2501 %s" % T("plan.sb_leg_s"), 6.3, "#8a5d12", bold=True)
+    sh.text(PAD + 3.55, y - 0.02, "\u2501 %s" % T("plan.sb_leg_s"), 6.3, "#8a5d12", bold=True)
+    sh.text(PAD + 4.85, y - 0.02, "\u25a0 %s" % T("plan.sb_leg_t"), 6.3, "#8a5d12", bold=True)
     y -= 0.17
     ax, s = sh.view((PAD, y - h, SW - PAD, y), (-eu, eu, -vb, vt), valign="top")
     sh.bg.annotate("", xy=(SW - PAD - 0.15, y - 0.05), xytext=(SW - PAD - 0.15, y - 0.50), annotation_clip=False,
@@ -1203,11 +1231,12 @@ def _sheet_band(ctx: Ctx, num: int, bb: BandBuild, order: int) -> Sheet:
         ax.plot([t[0] for t in q], [t[1] for t in q], color=col, lw=2.4, solid_capstyle="round", zorder=8)
     r = [uv(t[0], t[1]) for t in rp]
     ax.plot([t[0] for t in r], [t[1] for t in r], color=col, lw=2.4, ls=(0, (5, 2.5)), zorder=8)
-    # tip spacer cords
-    for sg in (1, -1):
-        a_ = uv(plus[0][0], sg * plus[0][1])
-        d_ = uv(rp[0][0], sg * rp[0][1])
-        ax.plot([a_[0], d_[0]], [a_[1], d_[1]], color=CORD, lw=1.3, zorder=9)
+    # tip cords: each one continues the straight line of its conductor up to the spreader
+    cords = tip_cords(ctx, bb)
+    for tc in cords:
+        a_, t_ = uv(*tc["tip"]), uv(*tc["tie"])
+        ax.plot([a_[0], t_[0]], [a_[1], t_[1]], color=CORD, lw=1.7, zorder=9, solid_capstyle="butt")
+        ax.plot([t_[0]], [t_[1]], "s", ms=4.6, mfc=CORD, mec=INK, mew=0.6, zorder=11, clip_on=False)
     # point letters
     off = 0.20 / s
     letters = [("A", plus[0], 1), ("B", plus[1], 1), ("A'", minus[0], -1), ("B'", minus[1], -1)]
@@ -1238,11 +1267,15 @@ def _sheet_band(ctx: Ctx, num: int, bb: BandBuild, order: int) -> Sheet:
         if st.refl_shape == "W" and k in (1, 2):          # the two legs that meet at the centre point F
             ref = (-1.0, 0.0) if k == 1 else (1.0, 0.0)
         _dim_side(ax, s, p0, p1, mm(bb.refl_legs[k]), 0.26, ref, fs=6.4)
-    # tip spacer length (3-D tip to tip)
-    a0 = uv(plus[0][0], plus[0][1])
-    d0 = uv(rp[0][0], rp[0][1])
-    tag(ax, ((a0[0] + d0[0]) / 2 - 0.11 / s, (a0[1] + d0[1]) / 2), mm(bb.spacer_len), "#8a5d12", 6.0, bold=True,
-        rotation=90)
+    # mark (mm along the spreader from its inner end) at every point where a tip cord is tied
+    for tc in cords:
+        t_ = uv(*tc["tie"])
+        a_ = uv(*tc["tip"])
+        up = 1.0 if a_[1] > t_[1] else -1.0                 # the label goes to the side of its own conductor
+        lab = (-(rmax + 0.30) - 0.10 / s if t_[0] < 0 else (rmax + 0.30) + 0.10 / s, t_[1] + up * 0.22 / s)
+        ax.plot([t_[0], lab[0]], [t_[1], lab[1]], color="#8a5d12", lw=0.5, zorder=10)
+        tag(ax, lab, "%s %s" % (tc["name"], mm(tc["mark"])), "#8a5d12", 6.2, bold=True,
+            ha="right" if t_[0] < 0 else "left")
     scale_bar(ax, s, -eu + 0.1, -vb + 0.45, 1.0)
     y -= h + 0.05
     # points table (left) and cut list (right)
@@ -1253,9 +1286,11 @@ def _sheet_band(ctx: Ctx, num: int, bb: BandBuild, order: int) -> Sheet:
     sp = T("plan.s5_h_off")
     rows = [[T("plan.sb_h_pt"), T("plan.sb_h_sp"), T("plan.s5_h_mark"), T("plan.s5_h_rad"), sp]]
     rows.append(["A, A'", "S2, S5", mm(bb.marks_side_d), mm(bb.yt_d), smm(bb.drop_side_d)])
+    rows.append(["A*, A'*", "S2, S5", mm(bb.marks_tie_d), mm(bb.tie_d_r), "-"])
     rows.append(["B, B'", "S1, S6", mm(bb.marks_front), mm(bb.ra), smm(bb.drop_front)])
     rows.append(["C, C'", T("plan.sb_post"), "-", "%s" % mm(st.feed_gap_m / 2.0), "z %s" % mm(bb.z)])
     rows.append(["D, D'", "S2, S5", mm(bb.marks_side_r), mm(bb.yt_r), smm(bb.drop_side_r)])
+    rows.append(["D*, D'*", "S2, S5", mm(bb.marks_tie_r), mm(bb.tie_r_r), "-"])
     rows.append(["E, E'", "S3, S4", mm(bb.marks_rear), mm(bb.rr), smm(bb.drop_rear)])
     if st.refl_shape == "W":
         rows.append(["F", T("plan.sb_post"), "-", mm(st.hub_offset_m), "z %s" % mm(bb.z)])
@@ -1267,7 +1302,8 @@ def _sheet_band(ctx: Ctx, num: int, bb: BandBuild, order: int) -> Sheet:
     rows = [[T("plan.sb_h_wire"), T("plan.s6_h_qty"), T("plan.sb_h_nec"), T("plan.sb_h_cutl")],
             [T("plan.sb_w_driven"), "2", mm(bb.driver_half_nec), mm(bb.driver_half_cut)],
             [T("plan.sb_w_refl"), "1", mm(bb.refl_nec), mm(bb.refl_cut)],
-            [T("plan.sb_w_spacer"), "2", mm(bb.spacer_len), mm(bb.spacer_len + 0.06)]]
+            [T("plan.sb_w_tipd"), "2", mm(bb.cord_d), mm(bb.cord_d + 0.06)],
+            [T("plan.sb_w_tipr"), "2", mm(bb.cord_r), mm(bb.cord_r + 0.06)]]
     if nxt is not None:
         rows.append([T("plan.sb_w_jump") % nxt.upper, "2", mm(nxt.length), mm(nxt.cut)])
     yr = sh.table(xr_, yr, [rw_ * 0.40, rw_ * 0.10, rw_ * 0.25, rw_ * 0.25], rows, fs=6.3, row_h=0.19,
@@ -1392,23 +1428,37 @@ def _sheet_hub(ctx: Ctx, num: int) -> Sheet:
 
 
 def _tip_detail(ax, s: float, ctx: Ctx, labels: bool = True) -> None:
-    """Enlarged plan of the tip of a side spreader (S2) with the driven tip A, the reflector tip D and the
-    tip spacer cord tied between them (schematic, not to scale; ``s`` is the inches per data unit)."""
+    """Enlarged plan of the tip of a side spreader (S2): the driven tip A and the reflector tip D, each tied with
+    its own cord.  The cord is the straight continuation of the last leg of the wire up to the axis of the
+    spreader (it is not perpendicular to the tube); the mark is measured along the tube from its inner end
+    (schematic, not to scale; ``s`` is the inches per data unit)."""
     T = ctx.T
     th = 0.12
     ax.add_patch(Rectangle((-0.62, -th / 2), 1.62, th, fc=SPR_IN, ec=SPR, lw=1.0, zorder=3))
-    ax.plot([0.0, 0.62], [0.34, 0.80], color=INK, lw=2.0, zorder=5, solid_capstyle="round")
-    ax.plot([0.0, 0.62], [-0.34, -0.80], color=INK, lw=2.0, zorder=5, solid_capstyle="round", ls=(0, (4, 2)))
-    ax.plot([0.0, 0.0], [0.34, -0.34], color=CORD, lw=1.6, zorder=6)
-    for yy in (0.34, -0.34):
-        ax.add_patch(Circle((0.0, yy), 0.050, fc="white", ec=INK, lw=1.1, zorder=8))
+    ya = 0.34
+    legs = ((1.0, (0.62, 0.46), None), (-1.0, (0.62, -0.54), (0, (4, 2))))      # (side, direction of the leg, style)
+    ties = []
+    for sg, (dx, dy), ls in legs:
+        ya_ = sg * ya
+        ax.plot([0.0, dx], [ya_, ya_ + dy], color=INK, lw=2.0, zorder=5, solid_capstyle="round",
+                **({"ls": ls} if ls else {}))
+        k = ya / abs(dy)                                 # the cord goes on in the same direction as the wire
+        xt = -dx * k
+        ties.append((sg, xt))
+        ax.plot([0.0, xt], [ya_, 0.0], color=CORD, lw=1.8, zorder=6, solid_capstyle="butt")
+        ax.plot([xt], [0.0], "s", ms=4.8, mfc=CORD, mec=INK, mew=0.7, zorder=9)
+        ax.add_patch(Circle((0.0, ya_), 0.050, fc="white", ec=INK, lw=1.1, zorder=8))
     if labels:
-        tag(ax, (-0.14, 0.34), "A", INK, 7.0, bold=True)
-        tag(ax, (-0.14, -0.34), "D", INK, 7.0, bold=True)
-        tag(ax, (-0.50, 0.0), "S2", MUTED, 6.2, bold=True, bg=False)
-        tag(ax, (-0.07, 0.20), T("plan.s8_spacer_l"), "#8a5d12", 6.2, bold=True, ha="right", va="center", bg=False)
-        dim(ax, s, (0.0, -0.34), (0.0, 0.34), "", off=-0.28, fs=6.8, ext=True, inline=False)
-        tag(ax, (0.28 / s + 0.05, 0.22), "L", DIM, 6.8, bold=True, ha="left", va="center", bg=False)
+        tag(ax, (-0.14, ya), "A", INK, 7.0, bold=True)
+        tag(ax, (-0.14, -ya), "D", INK, 7.0, bold=True)
+        for (sg, xt), nm in zip(ties, ("A*", "D*")):
+            tag(ax, (xt - 0.10, sg * 0.20), nm, "#8a5d12", 6.6, bold=True, ha="right", va="center", bg=False)
+        tag(ax, (0.88, -0.17), "S2", MUTED, 6.2, bold=True, bg=False)
+        tag(ax, (-0.10, 0.60), T("plan.s8_spacer_l"), "#8a5d12", 6.2, bold=True, ha="right", va="center", bg=False)
+        xa = min(xt for _, xt in ties)
+        ax.annotate("", xy=(xa, 0.0), xytext=(1.0, 0.0), zorder=10,
+                    arrowprops=dict(arrowstyle="<|-|>", color=DIM, lw=0.7, shrinkA=0, shrinkB=0, mutation_scale=5.5))
+        tag(ax, (0.52, 0.13), T("plan.s5_h_mark"), DIM, 6.4, bold=True, bg=False)
 
 
 def _sheet_details(ctx: Ctx, num: int) -> Sheet:
@@ -1475,31 +1525,32 @@ def _sheet_details(ctx: Ctx, num: int) -> Sheet:
     tag(ax3, (1.35, 0.13), T("plan.s8_to_leg"), MUTED, 6.0, ha="right", va="bottom", bg=False)
     yl -= he + 0.03
     yl = sh.paragraph(xl, yl, colw, T("plan.s8_end_note") % (mm(st.end_allow_m), st.ins_factor), fs=6.2, color=MUTED)
-    rows = [[T("plan.band"), T("plan.s8_h_l"), T("plan.s8_h_kn"), T("plan.s8_h_cut")]]
+    rows = [[T("plan.band"), T("plan.s8_h_l"), T("plan.s5_h_mark"), T("plan.sb_h_cutl")]]
     sw: Dict[int, str] = {}
-    for k, bb in enumerate(b.bands):
-        rows.append([bb.name, mm(bb.spacer_len), mm(0.06), mm(bb.spacer_len + 0.06)])
-        sw[k + 1] = ctx.cols[bb.name]
-    yr = sh.table(xr_, yr, [colw * 0.25, colw * 0.25, colw * 0.25, colw * 0.25], rows, fs=6.4, row_h=0.17,
+    for bb in b.bands:
+        for nm, ln, mk in ((T("plan.s8_r_d"), bb.cord_d, bb.marks_tie_d), (T("plan.s8_r_r"), bb.cord_r, bb.marks_tie_r)):
+            rows.append(["%s %s" % (bb.name, nm), mm(ln), mm(mk), mm(ln + 0.06)])
+            sw[len(rows) - 1] = ctx.cols[bb.name]
+    yr = sh.table(xr_, yr, [colw * 0.34, colw * 0.22, colw * 0.22, colw * 0.22], rows, fs=6.4, row_h=0.17,
                   align=["l", "r", "r", "r"], swatches=sw)
     yr = sh.paragraph(xr_, yr - 0.03, colw, T("plan.s8_sp_note"), fs=6.2, color=MUTED)
     y = min(yl, yr) - 0.05
     # ---- cut list of the whole antenna ------------------------------------------------------------------
     y = sh.heading(PAD, y, T("plan.s8_all"), wfull)
     rows = [[T("plan.band"), T("plan.s8_c_driven"), T("plan.s8_c_refl"), T("plan.s8_c_spacer"),
-             T("plan.s8_c_jump"), T("plan.s8_c_total")]]
+             T("plan.s8_c_spacer_r"), T("plan.s8_c_jump"), T("plan.s8_c_total")]]
     sw = {}
     tot = 0.0
     for k, bb in enumerate(b.bands):
         jp = next((j for j in b.jumpers if j.lower == bb.name), None)
         wire = 2.0 * bb.driver_half_cut + bb.refl_cut + (2.0 * jp.cut if jp else 0.0)
         tot += wire
-        rows.append([bb.name, mm(bb.driver_half_cut), mm(bb.refl_cut), mm(bb.spacer_len + 0.06),
+        rows.append([bb.name, mm(bb.driver_half_cut), mm(bb.refl_cut), mm(bb.cord_d + 0.06), mm(bb.cord_r + 0.06),
                      mm(jp.cut) if jp else "-", "%.2f" % wire])
         sw[k + 1] = ctx.cols[bb.name]
-    rows.append([T("plan.s6_c_total"), "", "", "", "", "%.2f" % tot])
-    y = sh.table(PAD, y, [0.7, 1.35, 1.2, 1.2, 1.1, wfull - 5.55], rows, fs=6.5, row_h=0.18,
-                 align=["l", "r", "r", "r", "r", "r"], swatches=sw, bold_rows=[len(rows) - 1])
+    rows.append([T("plan.s6_c_total"), "", "", "", "", "", "%.2f" % tot])
+    y = sh.table(PAD, y, [0.6, 0.95, 0.9, 1.05, 1.05, 0.95, wfull - 5.5], rows, fs=6.4, row_h=0.18,
+                 align=["l", "r", "r", "r", "r", "r", "r"], swatches=sw, bold_rows=[len(rows) - 1])
     y = sh.paragraph(PAD, y - 0.03, wfull, T("plan.s8_all_note") % (b.wire_total, 3), fs=6.2, color=MUTED)
     y -= 0.04
     y = sh.heading(PAD, y, T("plan.s8_notes"), wfull)

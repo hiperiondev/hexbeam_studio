@@ -67,7 +67,7 @@ class BandBuild:
     refl_legs: List[float]           # tip->knee, knee->knee (or ->hub), ...
     refl_nec: float
     refl_cut: float
-    spacer_len: float                # tip-to-tip spacer cord
+    spacer_len: float                # distance between the driven tip and the reflector tip (3-D)
     marks_front: float               # driver apex, distance along the spreader
     marks_side_d: float              # driver tip
     marks_side_r: float              # reflector tip
@@ -77,6 +77,12 @@ class BandBuild:
     drop_side_r: float
     drop_rear: float
     dz: float = 0.0                  # vertical distance to the band below it in the stack (0 = the lowest)
+    tie_d_r: float = 0.0             # horizontal radius where the driven-tip cord meets the spreader S2/S5
+    tie_r_r: float = 0.0             # same for the reflector-tip cord
+    marks_tie_d: float = 0.0         # distance along the spreader (from its inner end) to that point, driven
+    marks_tie_r: float = 0.0         # same for the reflector
+    cord_d: float = 0.0              # straight length of the driven-tip cord (tip -> spreader)
+    cord_r: float = 0.0              # straight length of the reflector-tip cord
 
 
 @dataclass
@@ -94,7 +100,7 @@ class SupportItem:
     qty: int
     length: float
     note: str = ""
-    kind: str = ""                   # spreader / post / cord / perimeter / spacer
+    kind: str = ""                   # spreader / post / cord / perimeter / tipcord
 
 
 @dataclass
@@ -121,6 +127,21 @@ class Build:
     jumpers: List[BusJumper] = field(default_factory=list)
     hardware: List[Tuple[str, int, str]] = field(default_factory=list)
     notes: List[str] = field(default_factory=list)
+
+
+def tip_tie(tip, prev, c: float):
+    """Where the cord of a wire tip meets the side spreader.
+
+    The cord is the straight continuation of the last leg of the conductor (``prev`` -> ``tip``) in the
+    horizontal plane, up to the axis of the side spreader S2 (the plane x = 0; S5 is its mirror image).
+    Returns ``(radius, length)``: the horizontal radius of the point on the spreader and the straight
+    length of the cord from the tip to the spreader surface at that point (3-D).  When the leg runs
+    parallel to the spreader or away from it the cord falls back to the shortest way to the spreader."""
+    dx, dy = tip[0] - prev[0], tip[1] - prev[1]
+    t = -tip[0] / dx if abs(dx) > 1e-9 else -1.0
+    r = tip[1] + t * dy if t > 0.0 else tip[1]
+    dz = tip[2] - bow_z(r, c)
+    return r, math.sqrt(tip[0] ** 2 + (r - tip[1]) ** 2 + dz ** 2)
 
 
 # ---------------------------------------------------------------------------
@@ -339,6 +360,8 @@ def make_build(design: Design, lang: str = "es") -> Build:
         ref_nec = sum(legs_r)
         ref_cut = ref_nec * st.ins_factor + 2.0 * st.end_allow_m
         spacer = math.dist(plus[0], rp[0])      # driven tip -> reflector tip (3-D)
+        tie_d, cord_d = tip_tie(plus[0], plus[1], c)      # cords continue the conductors up to the spreader
+        tie_r, cord_r = tip_tie(rp[0], rp[1], c)
         bb = BandBuild(
             name=b.name, f_lo=b.f_lo, f_hi=b.f_hi, f_mid=b.f_mid, z=p.z,
             ra=p.ra, rr=p.rr, yt_d=p.yt_d, yt_r=p.yt_r, gap=p.gap,
@@ -352,9 +375,11 @@ def make_build(design: Design, lang: str = "es") -> Build:
             drop_side_r=vertex_z(st, p, p.yt_r) - bow_z(p.yt_r, c),
             drop_rear=vertex_z(st, p, p.rr) - bow_z(p.rr, c),
             dz=spacing[b.name],
+            tie_d_r=tie_d, tie_r_r=tie_r, marks_tie_d=mark(tie_d), marks_tie_r=mark(tie_r),
+            cord_d=cord_d, cord_r=cord_r,
         )
         out.bands.append(bb)
-        r_att_max = max(r_att_max, p.ra, p.yt_d, p.yt_r, p.rr)
+        r_att_max = max(r_att_max, p.ra, p.yt_d, p.yt_r, p.rr, tie_d, tie_r)
     out.bands.sort(key=lambda x: x.f_mid)
 
     # ---- support structure -------------------------------------------------
@@ -385,9 +410,10 @@ def make_build(design: Design, lang: str = "es") -> Build:
         SupportItem(T("bld.perimeter"), 6, per, T("bld.perimeter_note"), "perimeter"),
     ]
     for bb in out.bands:
-        out.items.append(SupportItem("%s %s" % (T("bld.spacer"), bb.name), 2,
-                                     bb.spacer_len + 0.06,
-                                     T("bld.spacer_note") % bb.spacer_len, "spacer"))
+        out.items.append(SupportItem("%s %s" % (T("bld.tipcord_d"), bb.name), 2, bb.cord_d + 0.06,
+                                     T("bld.tipcord_note") % (bb.cord_d, 1000 * bb.marks_tie_d), "tipcord"))
+        out.items.append(SupportItem("%s %s" % (T("bld.tipcord_r"), bb.name), 2, bb.cord_r + 0.06,
+                                     T("bld.tipcord_note") % (bb.cord_r, 1000 * bb.marks_tie_r), "tipcord"))
 
     # ---- purchase plan -------------------------------------------------------
     wire_pieces: List[float] = []
@@ -408,13 +434,14 @@ def make_build(design: Design, lang: str = "es") -> Build:
     pl = plan_stock(T("bld.p_post"), [out.post_len], st.stock_post_m, True, lang=lang)
     if pl:
         out.purchase.append(pl)
-    cord_pieces = [cord] * 6 + [per] * 6 + [bb.spacer_len + 0.06 for bb in out.bands for _ in range(2)]
+    cord_pieces = [cord] * 6 + [per] * 6 + [L + 0.06 for bb in out.bands
+                                           for L in (bb.cord_d, bb.cord_d, bb.cord_r, bb.cord_r)]
     cord_total = sum(cord_pieces)
     pl = plan_rolls(T("bld.p_cord"), cord_total * 1.10,
                     st.stock_cord_roll_m, 0.0,
                     T("bld.p_cord_note") % (
                         cord_total * 1.10, 6 * cord, 6 * per,
-                        sum(2 * (bb.spacer_len + 0.06) for bb in out.bands)), lang, cord_pieces)
+                        sum(2 * (bb.cord_d + bb.cord_r + 0.12) for bb in out.bands)), lang, cord_pieces)
     if pl:
         out.purchase.append(pl)
 
@@ -451,13 +478,14 @@ def cutlist_rows(build: Build, lang: str = "es") -> List[List[str]]:
         rows.append([T("bld.reflector"), bb.name, "1", "%.3f" % bb.refl_cut,
                      "%.0f" % (1000 * bb.refl_cut),
                      T("bld.legs") % " + ".join("%.3f" % x for x in bb.refl_legs)])
-        rows.append([T("bld.spacer"), bb.name, "2", "%.3f" % (bb.spacer_len + 0.06),
-                     "%.0f" % (1000 * (bb.spacer_len + 0.06)), ""])
+        for key, ln, mk in (("bld.tipcord_d", bb.cord_d, bb.marks_tie_d), ("bld.tipcord_r", bb.cord_r, bb.marks_tie_r)):
+            rows.append([T(key), bb.name, "2", "%.3f" % (ln + 0.06), "%.0f" % (1000 * (ln + 0.06)),
+                         T("bld.tipcord_note") % (ln, 1000 * mk)])
     for j in build.jumpers:
         rows.append([T("bld.jumper"), "%s-%s" % (j.lower, j.upper), "2", "%.3f" % j.cut,
                      "%.0f" % (1000 * j.cut), T("bld.jumper_note") % j.length])
     for it in build.items:
-        if it.kind == "spacer":
+        if it.kind == "tipcord":
             continue
         rows.append([it.name, "", str(it.qty), "%.3f" % it.length,
                      "%.0f" % (1000 * it.length), it.note])

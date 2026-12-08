@@ -108,12 +108,15 @@ MHz inferior y superior, y `+`).
 | --- | --- |
 | **Material y estructura** | Alambre del elemento (cobre desnudo, PVC fino o grueso, CCS, acero inoxidable, aluminio; fija la conductividad y el factor de acortamiento por aislación), diámetro del alambre, forma del reflector (**U** banda ancha o **W** clásica), radio máximo de la banda más baja (0 = automático), arco del spreader *c* (`z = c·r²`), geometría (**conforme**: los alambres siguen los spreaders arqueados; **plana**: un plano por banda), separación mínima y máxima entre bandas, separación de alimentación, largo de segmento de la zona de alimentación, escala final de la malla, tolerancia de punta por extremo de alambre |
 | **Entorno de simulación** | Espacio libre o suelo real, tipo de suelo (pobre, medio, bueno, agua de mar), altura del plato sobre el suelo |
-| **Objetivos de optimización** | F/B objetivo, ROE objetivo, impedancia de referencia, calidad de la búsqueda (*fast*, *normal*, *thorough*), modelo de suelo más rápido en la etapa B, partir de las dimensiones actuales, núcleos de CPU (0 = todos) |
+| **Objetivos de optimización** | F/B objetivo, ROE objetivo, impedancia de referencia, calidad de la búsqueda (*fast*, *normal*, *thorough*), modelo de suelo más rápido en la etapa B, núcleos de CPU (0 = todos) |
 | **Motor nec2c** | Ruta del ejecutable `nec2c` (vacío = automático: la variable de entorno `NEC2C`, la carpeta del programa (`src/` o la raíz del proyecto), `nec_win/` en Windows y luego el `PATH`) |
 | **Largos comerciales** | Spreaders, poste central, rollos de alambre y de cuerda disponibles en su mercado; si los spreaders se pueden cortar a medida |
 
 Los tres botones del final son **Calcular dimensiones iniciales** (plantilla escalada), **Cargar proyecto** y
 **Guardar proyecto** (`.json`). Un archivo de proyecto con un valor de tipo incorrecto o fuera de sus opciones permitidas se rechaza con un mensaje.
+
+Las dimensiones de las bandas se conservan: solo **Calcular dimensiones iniciales** las reinicia (todas las bandas). Una banda
+marcada cuando ya existen dimensiones recibe sus propias dimensiones iniciales, y las bandas ya calculadas conservan las suyas.
 
 Pase el mouse sobre cualquier icono **?** para leer su ayuda:
 
@@ -138,8 +141,11 @@ reflectores (línea de trazos). Se actualiza cada vez que cambian las dimensione
 
 ![Pestaña Simular / Optimizar](docs/images/es/05_simulate.png)
 
-- **Simular geometría actual** ejecuta nec2c sobre las dimensiones tal como están (las iniciales si no hay otras).
-- **Optimizar dimensiones** ejecuta el optimizador completo con la calidad elegida en *Diseño*. **Cancelar** detiene la búsqueda; las dimensiones alcanzadas igualmente reciben el barrido final (sin la verificación de convergencia).
+- **Simular geometría actual** ejecuta nec2c sobre las dimensiones tal como están (una banda que no tiene recibe las iniciales).
+- **Optimizar dimensiones** ejecuta el optimizador completo con la calidad elegida en *Diseño*. Las bandas optimizadas antes
+  parten de sus dimensiones actuales y nunca vuelven a la plantilla. Si se agregaron bandas después de una optimización, el
+  registro muestra dos fases: la fase 1 optimiza solo las bandas nuevas (las demás quedan como están) y la fase 2 optimiza la
+  antena completa, de modo que las optimizaciones anteriores se refinan y no se pierden. **Cancelar** detiene la búsqueda; las dimensiones alcanzadas igualmente reciben el barrido final (sin la verificación de convergencia).
   Si el barrido final falla, las dimensiones optimizadas se conservan en el proyecto y se pueden evaluar con *Simular geometría actual*.
 - La barra de progreso muestra la etapa y el tiempo restante estimado.
 - La **tabla de resultados** da, por banda: ROE mínimo y máximo dentro del segmento, ancho de banda con ROE < 2,
@@ -227,8 +233,8 @@ python3 hexbeam_studio.py --cli --bands 20m,17m,15m,12m,10m --out resultado --qu
 # volver a simular un proyecto guardado sin optimizar
 python3 hexbeam_studio.py --cli --load resultado/hexbeam_project.json --simulate-only --out resultado
 
-# seguir optimizando desde un proyecto guardado
-python3 hexbeam_studio.py --cli --load resultado/hexbeam_project.json --warm --quality thorough --out resultado
+# seguir optimizando desde un proyecto guardado (sus dimensiones optimizadas son el punto de partida)
+python3 hexbeam_studio.py --cli --load resultado/hexbeam_project.json --quality thorough --out resultado
 
 # banda propia e informes en español
 python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang es --out resultado
@@ -240,7 +246,7 @@ python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 
 | `--bands`, `--custom-band NOMBRE:FLO:FHI` | Bandas a cubrir (por defecto `20m,17m,15m,12m,10m`) y bandas adicionales |
 | `--out DIR` | Carpeta de salida (por defecto `hexbeam_out`) |
 | `--load ARCHIVO` | Cargar un proyecto; se conservan sus bandas y valores, solo las opciones indicadas explícitamente lo reemplazan |
-| `--simulate-only`, `--warm` | Simular sin optimizar; partir de las dimensiones del proyecto cargado |
+| `--simulate-only` | Simular sin optimizar |
 | `--quality fast\|normal\|thorough` | Esfuerzo de búsqueda |
 | `--ground free\|real`, `--ground-class`, `--height` | Entorno, tipo de suelo (`Poor`, `Average`, `Good`, `Sea water`) y altura del plato (m) |
 | `--wire`, `--wire-dia` | Preset y diámetro (mm) del alambre |
@@ -283,9 +289,16 @@ rodillas del reflector, `|y|` de las puntas, separación punta a punta y `dz`, l
 frecuencia inmediatamente superior de la pila (la de mayor frecuencia es la referencia y no tiene `dz`). `dz` se busca entre
 `--stack-pitch` y `--stack-max`, de modo que los largos de los elementos y las distancias entre las antenas de cada banda se
 optimizan juntos sobre la estructura completa. Si una dimensión radial de la banda más baja termina en su cota superior, el
-registro sugiere un radio máximo mayor para continuar con `--warm`. La búsqueda se hace en tres etapas: A (espacio libre,
+registro sugiere un radio máximo mayor para optimizar de nuevo desde las dimensiones actuales. La búsqueda se hace en tres etapas: A (espacio libre,
 malla gruesa, banda por banda), B (todas las bandas juntas con la malla regular sobre el suelo pedido; una sola banda
 participa solo sobre suelo real) y C (pulido a la escala final).
+
+Una optimización nunca reinicia las dimensiones ya optimizadas. Cada banda lleva una marca *tuned* (se guarda en el proyecto)
+que se activa cuando el optimizador la ajustó junto con el resto de la antena. Las bandas sin la marca (la primera corrida, o
+después de *Calcular dimensiones iniciales*) pasan por las tres etapas. Cuando se mezclan bandas con la marca y bandas nuevas,
+la fase 1 ejecuta las tres etapas solo para las bandas nuevas, con las demás presentes en la estructura pero sin cambios, y la
+fase 2 ejecuta las etapas B y C sobre todas las bandas partiendo de sus dimensiones actuales. Los proyectos guardados sin la
+marca cuentan como optimizados salvo que sus dimensiones sigan siendo la plantilla inicial.
 
 **Zona de alimentación y malla.** El hueco de la fuente, los alambres en cono que se acercan a él y los tramos del bus
 vertical se segmentan con una misma longitud (`Settings.feed_zone_h_m`, 0.03 m por defecto, dividida por la escala de

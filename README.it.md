@@ -109,12 +109,15 @@ inferiore e superiore, poi `+`).
 | --- | --- |
 | **Materiale e struttura** | Filo dell'elemento (rame nudo, PVC sottile o spesso, CCS, acciaio inox, alluminio; determina la conducibilità e il fattore di accorciamento dovuto all'isolamento), diametro del filo, forma del riflettore (**U** larga banda o **W** classica), raggio massimo della banda più bassa (0 = automatico), arco dello spreader *c* (`z = c·r²`), geometria (**conforme**: i fili seguono gli spreader arcuati; **piana**: un piano per banda), distanza minima e massima tra le bande, gap di alimentazione, lunghezza del segmento della zona di alimentazione, scala finale della mesh, margine per estremità del filo |
 | **Ambiente di simulazione** | Spazio libero o terreno reale, classe di terreno (scarsa, media, buona, acqua di mare), altezza del mozzo dal suolo |
-| **Obiettivi di ottimizzazione** | Obiettivo F/B, ROS obiettivo, impedenza di riferimento, qualità della ricerca (*fast*, *normal*, *thorough*), modello di terreno più rapido nella fase B, partenza dalle dimensioni attuali, processi CPU (0 = tutti) |
+| **Obiettivi di ottimizzazione** | Obiettivo F/B, ROS obiettivo, impedenza di riferimento, qualità della ricerca (*fast*, *normal*, *thorough*), modello di terreno più rapido nella fase B, processi CPU (0 = tutti) |
 | **Motore nec2c** | Percorso dell'eseguibile `nec2c` (vuoto = automatico: la variabile d'ambiente `NEC2C`, la cartella del programma (`src/` o la radice del progetto), `nec_win/` su Windows e poi il `PATH`) |
 | **Lunghezze commerciali** | Spreader, palo centrale, rotoli di filo e di cordino disponibili sul proprio mercato; se gli spreader si possono tagliare su misura |
 
 I tre pulsanti in fondo sono **Calcola le dimensioni iniziali** (modello in scala), **Carica progetto** e
 **Salva progetto** (`.json`). Un file di progetto con un valore di tipo errato o fuori dalle scelte consentite viene rifiutato con un messaggio.
+
+Le dimensioni delle bande vengono mantenute: solo **Calcola le dimensioni iniziali** le azzera (per tutte le bande). Una banda
+spuntata quando le dimensioni esistono già riceve le proprie dimensioni iniziali, e le bande già calcolate mantengono le loro.
 
 Passare il mouse su qualsiasi icona **?** per leggerne l'aiuto:
 
@@ -139,8 +142,11 @@ alimentati (linea continua) e i riflettori (tratteggiati). Si aggiorna a ogni mo
 
 ![Scheda Simula / Ottimizza](docs/images/it/05_simulate.png)
 
-- **Simula la geometria attuale** esegue nec2c sulle dimensioni così come sono (quelle iniziali se non ce ne sono altre).
-- **Ottimizza le dimensioni** esegue l'ottimizzatore completo con la qualità scelta in *Progetto*. **Annulla** ferma la ricerca; le dimensioni raggiunte ricevono comunque la scansione finale (senza la verifica di convergenza).
+- **Simula la geometria attuale** esegue nec2c sulle dimensioni così come sono (una banda che non ne ha riceve quelle iniziali).
+- **Ottimizza le dimensioni** esegue l'ottimizzatore completo con la qualità scelta in *Progetto*. Le bande ottimizzate in
+  precedenza partono dalle loro dimensioni attuali e non tornano mai al modello. Se dopo un'ottimizzazione sono state aggiunte
+  delle bande, il registro mostra due parti: la parte 1 ottimizza solo le bande nuove (le altre restano come sono) e la parte 2
+  ottimizza l'antenna completa, così le ottimizzazioni precedenti vengono affinate e non perse. **Annulla** ferma la ricerca; le dimensioni raggiunte ricevono comunque la scansione finale (senza la verifica di convergenza).
   Se la scansione finale fallisce, le dimensioni ottimizzate restano nel progetto e si possono valutare con *Simula la geometria attuale*.
 - La barra di avanzamento mostra la fase e il tempo residuo stimato.
 - La **tabella dei risultati** riporta, per banda: ROS minimo e massimo nel segmento, larghezza di banda con ROS < 2,
@@ -231,8 +237,8 @@ python3 hexbeam_studio.py --cli --bands 20m,17m,15m,12m,10m --out risultato --qu
 # simulare di nuovo un progetto salvato senza ottimizzare
 python3 hexbeam_studio.py --cli --load risultato/hexbeam_project.json --simulate-only --out risultato
 
-# continuare a ottimizzare da un progetto salvato
-python3 hexbeam_studio.py --cli --load risultato/hexbeam_project.json --warm --quality thorough --out risultato
+# continuare a ottimizzare da un progetto salvato (le sue dimensioni ottimizzate sono il punto di partenza)
+python3 hexbeam_studio.py --cli --load risultato/hexbeam_project.json --quality thorough --out risultato
 
 # banda personalizzata e rapporti in italiano
 python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 --lang it --out risultato
@@ -244,7 +250,7 @@ python3 hexbeam_studio.py --cli --bands 20m,15m --custom-band 60m:5.3515:5.3665 
 | `--bands`, `--custom-band NOME:FLO:FHI` | Bande da coprire (predefinite `20m,17m,15m,12m,10m`) e bande aggiuntive |
 | `--out DIR` | Cartella di uscita (predefinita `hexbeam_out`) |
 | `--load FILE` | Caricare un progetto; ne vengono mantenute bande e valori, solo le opzioni indicate esplicitamente li sostituiscono |
-| `--simulate-only`, `--warm` | Simulare senza ottimizzare; partire dalle dimensioni del progetto caricato |
+| `--simulate-only` | Simulare senza ottimizzare |
 | `--quality fast\|normal\|thorough` | Impegno di ricerca |
 | `--ground free\|real`, `--ground-class`, `--height` | Ambiente, classe di terreno (`Poor`, `Average`, `Good`, `Sea water`) e altezza del mozzo (m) |
 | `--wire`, `--wire-dia` | Preset e diametro (mm) del filo |
@@ -287,9 +293,16 @@ ginocchi del riflettore, `|y|` delle punte, gap punta a punta e `dz`, la distanz
 immediatamente superiore della pila (la banda a frequenza più alta è il riferimento e non ha `dz`). `dz` viene cercato tra
 `--stack-pitch` e `--stack-max`, così le lunghezze degli elementi e le distanze tra le antenne di ogni banda si ottimizzano
 insieme sulla struttura completa. Se una dimensione radiale della banda più bassa finisce sul limite superiore, il
-registro suggerisce un raggio massimo maggiore per continuare con `--warm`. La ricerca avviene in tre fasi: A (spazio libero,
+registro suggerisce un raggio massimo maggiore per ottimizzare di nuovo dalle dimensioni attuali. La ricerca avviene in tre fasi: A (spazio libero,
 mesh grossolana, banda per banda), B (tutte le bande insieme con la mesh regolare sul terreno richiesto; una sola banda
 partecipa solo su terreno reale) e C (rifinitura alla scala finale).
+
+Un'ottimizzazione non azzera mai le dimensioni già ottimizzate. Ogni banda porta un contrassegno *tuned* (salvato nel
+progetto) che si attiva quando l'ottimizzatore l'ha regolata insieme al resto dell'antenna. Le bande senza contrassegno (la
+prima esecuzione, o dopo *Calcola le dimensioni iniziali*) attraversano tutte e tre le fasi. Quando bande con contrassegno e
+bande nuove sono mescolate, la parte 1 esegue le tre fasi solo per le bande nuove, con le altre presenti nella struttura ma
+invariate, e la parte 2 esegue le fasi B e C su tutte le bande partendo dalle loro dimensioni attuali. I progetti salvati senza
+contrassegno contano come ottimizzati, a meno che le loro dimensioni siano ancora il modello iniziale.
 
 **Zona di alimentazione e mesh.** Il gap della sorgente, i fili rastremati adiacenti e i tratti del bus verticale sono
 segmentati con la stessa lunghezza (`Settings.feed_zone_h_m`, 0.03 m per impostazione predefinita, divisa per la scala di
