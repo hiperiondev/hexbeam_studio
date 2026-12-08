@@ -845,7 +845,28 @@ STRINGS = {
     "val.weight": "Banda %s: il peso deve essere positivo",
     "val.wire_dia": "Il diametro del filo deve essere positivo",
     "val.z0": "L'impedenza di riferimento deve essere positiva",
-}
+ 'ui.proyecto': 'Progetto',
+ 'proj.title': 'Progetto',
+ 'proj.current': 'Progetto attuale: %s',
+ 'proj.none_current': '(nessuno)',
+ 'proj.first_run': 'Crea un progetto per iniziare. Tutti i parametri, i risultati e le impostazioni del programma vengono salvati al suo interno in automatico.',
+ 'proj.root': 'Cartella principale',
+ 'proj.new': 'Nuovo progetto',
+ 'proj.switch': 'Cambia progetto',
+ 'proj.no_projects': 'Non ci sono ancora progetti in questa cartella.',
+ 'proj.name_title': 'Nuovo progetto',
+ 'proj.name_prompt': 'Nome del progetto (solo lettere, cifre, _ e -, senza spazi). È il nome della sua cartella dentro la cartella principale:',
+ 'proj.name_invalid': 'Usa solo le lettere A-Z, le cifre 0-9, il trattino basso (_) e il trattino (-): niente spazi, accenti o altri simboli.',
+ 'proj.name_exists': 'Esiste già un progetto o una cartella con questo nome.',
+ 'proj.create': 'Crea',
+ 'proj.busy': 'Attendi la fine del calcolo in corso (o annullalo) prima di cambiare progetto.',
+ 'proj.load_error': 'Impossibile caricare il progetto:\n%s',
+ 'proj.create_error': 'Impossibile creare il progetto:\n%s',
+ 'proj.save_error': 'Impossibile salvare il progetto: %s',
+ 'proj.no_project': 'Nessun progetto aperto: non viene salvato nulla.',
+ 'proj.result_warn': 'Impossibile leggere il risultato salvato; è stato omesso:\n%s',
+ 'proj.root_invalid': 'La cartella principale non è valida:\n%s',
+ 'proj.loaded': 'Progetto %s caricato.'}
 
 HELP = {
     "band_hi": "Limite superiore del segmento da ottimizzare, in MHz. Un segmento più largo costringe "

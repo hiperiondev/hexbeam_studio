@@ -90,6 +90,24 @@ screens). The scale is detected automatically on Linux and both choices are reme
 selectors are disabled while a calculation is running. The dark-orange **?** icon next to each option shows a help
 tooltip (at most 1024 characters) when the mouse is over it.
 
+### Projects
+
+The **Project** button (left of the language selector) opens a window with:
+
+- **Main directory**: the folder that holds all the projects; `~/hexbeam_studio` (the `hexbeam_studio` folder in the
+  user's home) by default.
+- **New project**: asks for the project name, which may contain only the letters A-Z, the digits 0-9, the underscore (_) and the hyphen (-) (no spaces);
+  it is the name of the project's folder inside the main directory.
+- **Change project**: lists the projects of the main directory; choosing one loads it.
+
+A project is a folder with `project.json` (the design plus every state of the interface: the text of every field, even
+if it was not applied yet, the bands, the open tab and figure, the 3-D camera, the logs) and `result.json` (the result
+of the last simulation or optimisation). Both are written by themselves, within a second of any change in a parameter or
+a result, when a calculation ends and when the program is closed. The program always starts with the last project that
+was used; the first time it opens the Project window to create one. The reports of a project are exported by default to
+its `export/` folder. The project cannot be changed while a calculation is running. The language is part of the project;
+the scale of the interface is a setting of the computer and stays in `~/.hexbeam_gui.json`.
+
 ### 1. Design
 
 ![Design tab](docs/images/en/01_design.png)
@@ -336,6 +354,7 @@ radius than a W one; W saves radius at the cost of F/B.
 | `src/hexbeam_plans.py` | Construction drawings: the A4 sheets with the calculated dimensions |
 | `src/hexbeam_run.py` | Quality presets, `optimise()` and `export_all()` shared by CLI and GUI |
 | `src/hexbeam_gui.py` | CustomTkinter front end |
+| `src/hexbeam_project.py` | Project folders: names, atomic saving, design, interface state and result files |
 | `src/i18n/` | One module per language (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
 | `nec_win/` | `nec2c.exe` for Windows, found automatically on that system |
 | `tests/` | Unit tests |

@@ -1829,6 +1829,148 @@ class PlansTests(unittest.TestCase):
             self.assertEqual(len(make_figures(d, None, build, tmp, "en", plans=False)), 2)
 
 
+class ProjectTests(unittest.TestCase):
+    """Project folders: names, atomic files, design + interface state and result round trip."""
+
+    def setUp(self):
+        import hexbeam_project
+        self.hp = hexbeam_project
+        self.tmp = tempfile.mkdtemp(prefix="hbproj_")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def make_result(self, design):
+        ev = BandEval("20m", freqs=[14.0, 14.2], z=[complex(48.5, -3.2), complex(51.0, 1.5)], swr=[1.1, 1.05],
+                      gain_dbi=7.5, fb_db=float("nan"), takeoff_deg=18.0, pattern=[(0.0, 0.0, -3.5), (10.0, 90.0, 1.25)],
+                      ext_freqs=[13.9], ext_swr=[1.8], ext_z=[complex(30, 20)], note="x")
+        res = hexbeam_opt_module().OptResult(design=design, evals={"20m": ev})
+        res.history = {"20m": [Candidate(1.2, 1.5, 12.0, 7.0, 0.3, "A")]}
+        res.pareto = {"20m": [Candidate(1.1, 1.4, 13.0, 7.2, 0.2, "C")]}
+        res.conv = [ConvRow("20m", complex(50, 1), complex(49, 2), 2.0, 1.1, 1.2, True, 0.05)]
+        res.log = ["one", "two"]
+        res.bound_hits = {"20m": [("ra", "max")]}
+        res.n_sims, res.elapsed = 123, 4.5
+        return res
+
+    def test_names(self):
+        hp = self.hp
+        for good in ("a", "Hex2026", "ABC", "9", "a-b", "a_b", "my-proj_1", "-", "_"):
+            self.assertTrue(hp.valid_name(good), good)
+        for bad in ("", "my project", "dise\u00f1o", "a.b", "a/b", "..", "a\n", " a"):
+            self.assertFalse(hp.valid_name(bad), repr(bad))
+
+    def test_default_root_is_hexbeam_studio_in_the_home(self):
+        self.assertEqual(self.hp.default_root(), os.path.join(os.path.expanduser("~"), "hexbeam_studio"))
+
+    def test_create_list_and_name_clash_ignores_case(self):
+        hp = self.hp
+        root = os.path.join(self.tmp, "main")                  # the main directory does not exist yet
+        self.assertEqual(hp.list_projects(root), [])
+        d = default_design(["20m"])
+        os.makedirs(root)
+        hp.create_project(root, "Beta", d, {})
+        hp.create_project(root, "alpha", d, {})
+        os.makedirs(os.path.join(root, "notaproject"))         # a folder without project.json is not listed
+        self.assertEqual(hp.list_projects(root), ["alpha", "Beta"])
+        self.assertTrue(hp.name_taken(root, "BETA"))
+        with self.assertRaises(hp.ProjectError):
+            hp.create_project(root, "beta", d, {})
+        with self.assertRaises(hp.ProjectError):
+            hp.create_project(root, "bad name", d, {})
+
+    def test_state_round_trip_and_no_temporary_files(self):
+        hp = self.hp
+        d = default_design(["20m", "15m"])
+        d.params = initial_params(d)
+        ui = {"tab": 3, "settings": {"hub": "not a number yet"}, "log": ["a", "b"]}
+        path = hp.create_project(self.tmp, "P1", d, ui)
+        hp.save_state(path, d, dict(ui, tab=4), {"created": "2026-01-01T00:00:00"})
+        d2, ui2, meta, res, warn = hp.load_project(path)
+        self.assertEqual(d2.to_json(), d.to_json())
+        self.assertEqual(ui2["tab"], 4)
+        self.assertEqual(ui2["settings"]["hub"], "not a number yet")        # raw text, even when it is not valid
+        self.assertEqual(meta["created"], "2026-01-01T00:00:00")
+        self.assertEqual(meta["name"], "P1")
+        self.assertIsNone(res)
+        self.assertEqual(warn, "")
+        self.assertEqual(sorted(os.listdir(path)), ["project.json"])
+
+    def test_result_round_trip_keeps_complex_nan_and_tuples(self):
+        hp = self.hp
+        d = default_design(["20m"])
+        d.params = initial_params(d)
+        res = self.make_result(d)
+        path = hp.create_project(self.tmp, "P2", d, {})
+        hp.save_result(path, res)
+        d2, _ui, _meta, res2, warn = hp.load_project(path)
+        self.assertEqual(warn, "")
+        self.assertIs(res2.design, d2)
+        ev, ev2 = res.evals["20m"], res2.evals["20m"]
+        self.assertEqual(ev2.z, ev.z)
+        self.assertEqual(ev2.ext_z, ev.ext_z)
+        self.assertTrue(math.isnan(ev2.fb_db))
+        self.assertEqual(ev2.pattern, ev.pattern)
+        self.assertIsInstance(ev2.pattern[0], tuple)
+        self.assertAlmostEqual(ev2.swr_mean, ev.swr_mean)
+        self.assertEqual(res2.history["20m"], res.history["20m"])
+        self.assertEqual(res2.pareto["20m"], res.pareto["20m"])
+        self.assertEqual(res2.conv, res.conv)
+        self.assertEqual(res2.bound_hits, {"20m": [("ra", "max")]})
+        self.assertEqual((res2.log, res2.n_sims, res2.elapsed, res2.cancelled), (["one", "two"], 123, 4.5, False))
+        hp.save_result(path, None)                                          # no result: the file goes away
+        self.assertFalse(os.path.exists(os.path.join(path, "result.json")))
+
+    def test_unreadable_files(self):
+        hp = self.hp
+        d = default_design(["20m"])
+        path = hp.create_project(self.tmp, "P3", d, {})
+        with open(os.path.join(path, "result.json"), "w") as fh:
+            fh.write("{broken")
+        _d, _ui, _meta, res, warn = hp.load_project(path)                  # the design survives a broken result
+        self.assertIsNone(res)
+        self.assertTrue(warn.startswith("result.json"))
+        with open(os.path.join(path, "project.json"), "w") as fh:
+            fh.write("[1, 2")
+        with self.assertRaises(hp.ProjectError):
+            hp.load_project(path)
+        with open(os.path.join(path, "project.json"), "w") as fh:
+            fh.write(json.dumps({"version": 999}))
+        with self.assertRaises(hp.ProjectError):
+            hp.load_project(path)
+
+    def test_a_failed_write_keeps_the_previous_file(self):
+        hp = self.hp
+        f = os.path.join(self.tmp, "x.json")
+        hp.write_atomic(f, "old")
+
+        class Boom:
+            def __str__(self):
+                raise RuntimeError("boom")
+
+        real = os.replace
+        os.replace = lambda *a: (_ for _ in ()).throw(OSError("disk"))
+        try:
+            with self.assertRaises(OSError):
+                hp.write_atomic(f, "new")
+        finally:
+            os.replace = real
+        with open(f) as fh:
+            self.assertEqual(fh.read(), "old")
+        self.assertEqual(os.listdir(self.tmp), ["x.json"])                  # the temporary file was removed
+
+
+def hexbeam_opt_module():
+    import hexbeam_opt
+    return hexbeam_opt
+
+
+def default_design(names):
+    d = Design()
+    d.bands = default_bands(names)
+    return d
+
+
 def importlib_module(code):
     import importlib
     return importlib.import_module("i18n.lang_" + code)
@@ -2071,7 +2213,7 @@ class GuiSmokeTests(unittest.TestCase):
             import hexbeam_gui
         except ImportError:
             self.skipTest("customtkinter missing")
-        app = hexbeam_gui.App()
+        app = hexbeam_gui.App(use_projects=False)
         try:
             app.update()
             app._set_lang("en")
@@ -2089,7 +2231,7 @@ class GuiSmokeTests(unittest.TestCase):
             import hexbeam_gui
         except ImportError:
             self.skipTest("customtkinter missing")
-        app = hexbeam_gui.App()
+        app = hexbeam_gui.App(use_projects=False)
         try:
             app.update()
             app._set_lang("en")
@@ -2106,7 +2248,7 @@ class GuiSmokeTests(unittest.TestCase):
             import hexbeam_gui
         except ImportError:
             self.skipTest("customtkinter missing")
-        app = hexbeam_gui.App()
+        app = hexbeam_gui.App(use_projects=False)
         try:
             app.update()
             app._set_lang("en")
@@ -2128,7 +2270,7 @@ class GuiSmokeTests(unittest.TestCase):
             import hexbeam_gui
         except ImportError:
             self.skipTest("customtkinter missing")
-        app = hexbeam_gui.App()
+        app = hexbeam_gui.App(use_projects=False)
         try:
             app.update()
             app._set_lang("en")
@@ -2150,7 +2292,7 @@ class GuiSmokeTests(unittest.TestCase):
             import hexbeam_gui
         except ImportError:
             self.skipTest("customtkinter missing")
-        app = hexbeam_gui.App()
+        app = hexbeam_gui.App(use_projects=False)
         shown = []
         saved = (hexbeam_gui.filedialog.asksaveasfilename, hexbeam_gui.messagebox.showerror)
         hexbeam_gui.filedialog.asksaveasfilename = lambda **kw: os.path.join(tempfile.gettempdir(), "no_dir_x", "a.json")
@@ -2169,7 +2311,7 @@ class GuiSmokeTests(unittest.TestCase):
         except ImportError:
             self.skipTest("customtkinter missing")
         import types
-        app = hexbeam_gui.App()
+        app = hexbeam_gui.App(use_projects=False)
         built = []
         saved = hexbeam_gui.dense_pattern
         hexbeam_gui.dense_pattern = lambda pattern, step=1.0: built.append(1) or {"grid": len(built)}
@@ -2194,7 +2336,7 @@ class GuiSmokeTests(unittest.TestCase):
         except ImportError:
             self.skipTest("customtkinter missing")
         import types
-        app = hexbeam_gui.App()
+        app = hexbeam_gui.App(use_projects=False)
         shown, started = [], []
         saved = (hexbeam_gui.messagebox.showwarning, hexbeam_gui.export_all)
         hexbeam_gui.messagebox.showwarning = lambda *a, **kw: shown.append(a)
@@ -2231,11 +2373,179 @@ class GuiSmokeTests(unittest.TestCase):
             import hexbeam_gui
         except ImportError:
             self.skipTest("customtkinter missing")
-        app = hexbeam_gui.App()
+        app = hexbeam_gui.App(use_projects=False)
         fig_dir = app.fig_dir
         self.assertTrue(os.path.isdir(fig_dir))
         app.destroy()
         self.assertFalse(os.path.exists(fig_dir))
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "needs a display (run under xvfb-run)")
+class GuiProjectTests(unittest.TestCase):
+    """The Project button: first start, new project, automatic saving, change of project."""
+
+    def setUp(self):
+        try:
+            import hexbeam_gui
+        except ImportError:
+            self.skipTest("customtkinter missing")
+        self.g = hexbeam_gui
+        self.home = tempfile.mkdtemp(prefix="hbhome_")
+        self.old_home, self.old_prefs = os.environ.get("HOME"), hexbeam_gui.PREFS_PATH
+        os.environ["HOME"] = self.home
+        hexbeam_gui.PREFS_PATH = os.path.join(self.home, ".hexbeam_gui.json")
+        self.msgs = []
+        self.saved_boxes = (hexbeam_gui.messagebox.showerror, hexbeam_gui.messagebox.showinfo,
+                            hexbeam_gui.messagebox.showwarning)
+        for name in ("showerror", "showinfo", "showwarning"):
+            setattr(hexbeam_gui.messagebox, name, lambda *a, **kw: self.msgs.append(a))
+        self.apps = []
+
+    def tearDown(self):
+        for app in self.apps:
+            try:
+                app.destroy()
+            except Exception:       # noqa: BLE001
+                pass
+        (self.g.messagebox.showerror, self.g.messagebox.showinfo,
+         self.g.messagebox.showwarning) = self.saved_boxes
+        self.g.PREFS_PATH = self.old_prefs
+        if self.old_home is None:
+            os.environ.pop("HOME", None)
+        else:
+            os.environ["HOME"] = self.old_home
+        shutil.rmtree(self.home, ignore_errors=True)
+
+    def start(self, wait=0.6):
+        app = self.g.App()
+        self.apps.append(app)
+        end = time.time() + wait
+        while time.time() < end:
+            app.update()
+            time.sleep(0.02)
+        return app
+
+    def close(self, app):
+        app.destroy()
+        self.apps.remove(app)
+
+    def project_file(self, app):
+        with open(os.path.join(app.project_dir, "project.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_first_start_opens_the_project_window_and_creates_nothing(self):
+        app = self.start()
+        self.assertEqual(app.project_dir, "")
+        self.assertTrue(app.proj_win is not None and app.proj_win.winfo_exists())
+        self.assertEqual(app.project_root, os.path.join(self.home, "hexbeam_studio"))
+        self.assertFalse(os.path.exists(app.project_root))
+
+    def test_new_project_names_are_validated(self):
+        app = self.start()
+        for bad in ("my project", "a.b", "", "dise\u00f1o"):
+            self.assertFalse(app.new_project(bad), bad)
+        self.assertEqual(app.project_dir, "")
+        self.assertTrue(app.new_project("Hex1"))
+        self.assertEqual(app.project_dir, os.path.join(app.project_root, "Hex1"))
+        self.assertFalse(app.new_project("hex1"))               # the name is taken (case ignored)
+        self.assertTrue(os.path.isfile(os.path.join(app.project_dir, "project.json")))
+        self.assertEqual(app.title(), "Hexbeam Studio - Hex1")
+
+    def test_changes_are_saved_by_themselves_and_the_last_project_opens_at_start(self):
+        app = self.start()
+        app.proj_win.destroy()
+        self.assertTrue(app.new_project("Main"))
+        app.sv["hub"].set("12.5")
+        app.sv["ground"].set("free")
+        app.bv["20m"]["w"].set("2.5")
+        app.bv["10m"]["a"].set(False)
+        app.cb_name.set("30m")
+        app.tabs.set(app.tab_names[2])
+        app._calc_initial()
+        app.update()
+        app._autosave()                         # what the timer does every second
+        doc = self.project_file(app)
+        self.assertEqual(doc["ui"]["settings"]["hub"], "12.5")
+        self.assertEqual(doc["ui"]["bands"]["20m"]["w"], "2.5")
+        self.assertIn("20m", doc["design"]["params"])
+        self.close(app)
+        app = self.start()                      # the next start opens the last project
+        self.assertEqual(os.path.basename(app.project_dir), "Main")
+        self.assertIsNone(app.proj_win)
+        self.assertEqual(app.sv["hub"].get(), "12.5")
+        self.assertEqual(app.sv["ground"].get(), "free")
+        self.assertEqual(app.bv["20m"]["w"].get(), "2.5")
+        self.assertFalse(app.bv["10m"]["a"].get())
+        self.assertEqual(app.cb_name.get(), "30m")
+        self.assertIn("20m", app.design.params)
+        self.assertEqual(app.title(), "Hexbeam Studio - Main")
+
+    def test_the_timer_saves_without_anybody_asking(self):
+        app = self.start()
+        app.proj_win.destroy()
+        app.new_project("Timer")
+        app.sv["swrt"].set("1.3")
+        end = time.time() + self.g.AUTOSAVE_MS / 1000.0 * 2.5
+        while time.time() < end:
+            app.update()
+            time.sleep(0.02)
+        self.assertEqual(self.project_file(app)["ui"]["settings"]["swrt"], "1.3")
+
+    def test_switching_projects_keeps_the_state_of_each_one(self):
+        app = self.start()
+        app.proj_win.destroy()
+        app.new_project("One")
+        app.sv["hub"].set("11")
+        app.new_project("Two")                  # a new project starts from the defaults
+        self.assertEqual(app.sv["hub"].get(), "10.0")
+        app.sv["hub"].set("22")
+        self.assertTrue(app.switch_project("One"))
+        self.assertEqual(app.sv["hub"].get(), "11")
+        self.assertEqual(app.title(), "Hexbeam Studio - One")
+        self.assertTrue(app.switch_project("Two"))
+        self.assertEqual(app.sv["hub"].get(), "22")
+        self.assertEqual(hp_list(app), ["One", "Two"])
+        with open(self.g.PREFS_PATH, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["last_project"], os.path.join(app.project_root, "Two"))
+
+    def test_the_project_cannot_change_while_a_calculation_runs(self):
+        app = self.start()
+        app.proj_win.destroy()
+        app.new_project("Busy")
+        app._busy = lambda: True
+        self.msgs.clear()
+        self.assertFalse(app.new_project("Other"))
+        self.assertFalse(app.switch_project("Other"))
+        self.assertEqual(len(self.msgs), 2)
+        self.assertEqual(os.path.basename(app.project_dir), "Busy")
+
+    def test_a_missing_last_project_opens_the_window_again(self):
+        app = self.start()
+        app.proj_win.destroy()
+        app.new_project("Gone")
+        path = app.project_dir
+        self.close(app)
+        shutil.rmtree(path)
+        app = self.start()
+        self.assertEqual(app.project_dir, "")
+        self.assertTrue(app.proj_win is not None and app.proj_win.winfo_exists())
+
+    def test_main_directory_can_be_changed(self):
+        app = self.start()
+        app.proj_win.destroy()
+        other = os.path.join(self.home, "elsewhere")
+        self.assertTrue(app.set_project_root(other))
+        self.assertTrue(app.new_project("Moved"))
+        self.assertEqual(app.project_dir, os.path.join(other, "Moved"))
+        self.close(app)
+        app = self.start()
+        self.assertEqual(app.project_root, other)
+        self.assertEqual(os.path.basename(app.project_dir), "Moved")
+
+
+def hp_list(app):
+    import hexbeam_project
+    return hexbeam_project.list_projects(app.project_root)
 
 
 if __name__ == "__main__":

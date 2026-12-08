@@ -239,7 +239,7 @@ def main() -> int:
 
     export_dir = os.path.join(args.export_dir, "hexbeam_out")
     os.makedirs(export_dir, exist_ok=True)
-    app = hexbeam_gui.App()
+    app = hexbeam_gui.App(use_projects=False)
     app.update()
     app._set_scale("100%")
     for code in args.langs.split(","):

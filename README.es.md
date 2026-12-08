@@ -92,6 +92,24 @@ y secciones de los informes lo siguen) y el selector de **Escala** (100-300 %: u
 en `~/.hexbeam_gui.json`. Los dos selectores se deshabilitan mientras corre un cálculo. El icono naranja oscuro **?** junto
 a cada opción muestra una ayuda (de hasta 1024 caracteres) al pasar el mouse.
 
+### Proyectos
+
+El botón **Proyecto** (a la izquierda del selector de idioma) abre una ventana con:
+
+- **Directorio principal**: la carpeta que contiene todos los proyectos; por defecto `~/hexbeam_studio` (la carpeta
+  `hexbeam_studio` dentro del home del usuario).
+- **Nuevo proyecto**: pide el nombre del proyecto, que solo puede tener las letras A-Z, los dígitos 0-9, el guion bajo (_) y el guion (-) (sin espacios);
+  es el nombre de la carpeta del proyecto dentro del directorio principal.
+- **Cambiar proyecto**: lista los proyectos del directorio principal; al elegir uno se carga.
+
+Un proyecto es una carpeta con `project.json` (el diseño y todos los estados de la interfaz: el texto de cada campo,
+aunque todavía no se haya aplicado, las bandas, la pestaña y el gráfico abiertos, la cámara 3D, los registros) y
+`result.json` (el resultado de la última simulación u optimización). Ambos se escriben solos, en menos de un segundo
+desde cualquier cambio de un parámetro o de un resultado, al terminar un cálculo y al cerrar el programa. El programa
+siempre arranca con el último proyecto usado; la primera vez abre la ventana Proyecto para crear uno. Los informes de un
+proyecto se exportan por defecto a su carpeta `export/`. No se puede cambiar de proyecto mientras corre un cálculo. El
+idioma forma parte del proyecto; la escala de la interfaz es un ajuste del equipo y queda en `~/.hexbeam_gui.json`.
+
 ### 1. Diseño
 
 ![Pestaña Diseño](docs/images/es/01_design.png)
@@ -346,6 +364,7 @@ reflector U da mayor radio de giro que el W; el W reduce el radio a costa del F/
 | `src/hexbeam_plans.py` | Planos de construcción: las hojas A4 con las dimensiones calculadas |
 | `src/hexbeam_run.py` | Presets de calidad, `optimise()` y `export_all()` compartidos por la CLI y la GUI |
 | `src/hexbeam_gui.py` | Interfaz CustomTkinter |
+| `src/hexbeam_project.py` | Carpetas de proyecto: nombres, guardado atómico, archivos de diseño, estado de la interfaz y resultado |
 | `src/i18n/` | Un módulo por idioma (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
 | `nec_win/` | `nec2c.exe` para Windows, que ese sistema encuentra automáticamente |
 | `tests/` | Pruebas unitarias |

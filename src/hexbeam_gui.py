@@ -54,6 +54,7 @@ from hexbeam_core import (BAND_DB, GROUND_PRESETS, WIRE_PRESETS, Band, Design,  
                           simulation_key, validate_geometry, validate_settings)
 from hexbeam_opt import EtaClock, OptResult, simulate_current  # noqa: E402
 from hexbeam_plans import make_plans  # noqa: E402
+import hexbeam_project as hp  # noqa: E402
 from hexbeam_report import bandwidth_swr2, fig_side_view, fig_top_view, make_figures  # noqa: E402
 import i18n  # noqa: E402
 from hexbeam_pattern import dense_pattern  # noqa: E402
@@ -67,6 +68,7 @@ ctk.set_default_color_theme("blue")
 FIG_TABS = ["top", "side", "swr", "imp", "pat", "pareto"]
 SCALES = [100, 125, 150, 175, 200, 250, 300]
 PREFS_PATH = os.path.join(os.path.expanduser("~"), ".hexbeam_gui.json")
+AUTOSAVE_MS = 1000          # the project is compared with its files (and saved when it differs) this often
 ORANGE = "#b8460a"          # dark orange of the help icons
 ORANGE_EDGE = "#8f3506"
 
@@ -130,6 +132,14 @@ class MapVar:
 
     def get(self) -> str:
         return self.rev.get(self.var.get(), self.var.get())
+
+    def set(self, raw: str) -> None:
+        """Show the translated label of the raw value ``raw``."""
+        for label, value in self.rev.items():
+            if value == raw:
+                self.var.set(label)
+                return
+        self.var.set(raw)
 
 
 class Tooltip:
@@ -200,8 +210,166 @@ class HelpIcon(tk.Canvas):
         Tooltip(self, lambda: i18n.help_text(app.lang, key), lambda: app.scale)
 
 
+class ProjectWindow(ctk.CTkToplevel):
+    """Window of the Project button: main directory, new project and change of project."""
+
+    def __init__(self, app: "App") -> None:
+        super().__init__(app)
+        self.app = app
+        self.title(app.t("proj.title"))
+        self.geometry("580x540")
+        self.minsize(500, 440)
+        self.transient(app)
+        self.root_var = tk.StringVar(value=app.project_root)
+        self.lbl_cur = ctk.CTkLabel(self, text="", anchor="w", font=ctk.CTkFont(size=15, weight="bold"))
+        self.lbl_cur.pack(fill="x", padx=14, pady=(14, 2))
+        self.lbl_hint = ctk.CTkLabel(self, text=app.t("proj.first_run"), anchor="w", justify="left",
+                                     wraplength=540, text_color=ORANGE)
+        ctk.CTkLabel(self, text=app.t("proj.root"), anchor="w").pack(fill="x", padx=14, pady=(12, 2))
+        row = ctk.CTkFrame(self, fg_color="transparent")
+        row.pack(fill="x", padx=14)
+        self.ent_root = ctk.CTkEntry(row, textvariable=self.root_var)
+        self.ent_root.pack(side="left", fill="x", expand=True)
+        ctk.CTkButton(row, text="...", width=36, command=self._browse).pack(side="left", padx=(6, 0))
+        self.ent_root.bind("<Return>", lambda _e: self._apply_root())
+        self.ent_root.bind("<FocusOut>", lambda _e: self._apply_root())
+        ctk.CTkButton(self, text=app.t("proj.new"), command=self._new).pack(anchor="w", padx=14, pady=(14, 8))
+        ctk.CTkLabel(self, text=app.t("proj.switch"), anchor="w",
+                     font=ctk.CTkFont(size=14, weight="bold")).pack(fill="x", padx=14, pady=(6, 2))
+        self.listing = ctk.CTkScrollableFrame(self)
+        self.listing.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+        self.bind("<Escape>", lambda _e: self.destroy())
+        self.refresh()
+        self.after(200, self._grab)
+
+    def _grab(self) -> None:
+        try:
+            if self.winfo_exists():
+                self.grab_set()
+                self.focus_force()
+        except tk.TclError:
+            pass
+
+    def refresh(self) -> None:
+        """Current project, hint and the list of the projects found in the main directory."""
+        app = self.app
+        name = os.path.basename(app.project_dir) if app.project_dir else app.t("proj.none_current")
+        self.lbl_cur.configure(text=app.t("proj.current") % name)
+        if app.project_dir:
+            self.lbl_hint.pack_forget()
+        else:
+            self.lbl_hint.pack(fill="x", padx=14, pady=(0, 2), after=self.lbl_cur)
+        for w in self.listing.winfo_children():
+            w.destroy()
+        names = hp.list_projects(app.project_root)
+        if not names:
+            ctk.CTkLabel(self.listing, text=app.t("proj.no_projects"), text_color="#5b6b78").pack(
+                anchor="w", padx=6, pady=6)
+        cur = os.path.normpath(app.project_dir) if app.project_dir else ""
+        for n in names:
+            mine = os.path.normpath(hp.project_path(app.project_root, n)) == cur
+            ctk.CTkButton(self.listing, text=("\u2713  " if mine else "      ") + n, anchor="w",
+                          fg_color="#1f7a8c" if mine else "#5b6b78",
+                          command=lambda n=n: self._pick(n)).pack(fill="x", padx=4, pady=2)
+
+    def _browse(self) -> None:
+        d = filedialog.askdirectory(initialdir=self.app.project_root if os.path.isdir(self.app.project_root)
+                                    else os.path.expanduser("~"), parent=self)
+        if d:
+            self.root_var.set(d)
+            self._apply_root()
+        self._grab()
+
+    def _apply_root(self) -> bool:
+        """Use the typed main directory; an invalid one is reverted."""
+        new = self.root_var.get().strip()
+        if not new:
+            self.root_var.set(self.app.project_root)
+            return False
+        if os.path.normpath(os.path.abspath(os.path.expanduser(new))) != os.path.normpath(self.app.project_root):
+            if not self.app.set_project_root(new):
+                self.root_var.set(self.app.project_root)
+                return False
+        self.root_var.set(self.app.project_root)
+        self.refresh()
+        return True
+
+    def _new(self) -> None:
+        if not self._apply_root():
+            return
+        name = self._ask_name()
+        if name and self.app.new_project(name):
+            self.destroy()
+        elif self.winfo_exists():
+            self.refresh()
+            self._grab()
+
+    def _pick(self, name: str) -> None:
+        if self.app.switch_project(name):
+            self.destroy()
+        else:
+            self.refresh()
+
+    def _ask_name(self) -> Optional[str]:
+        """Ask for the name of a new project; only letters and digits are accepted."""
+        app = self.app
+        dlg = ctk.CTkToplevel(self)
+        dlg.title(app.t("proj.name_title"))
+        dlg.geometry("500x250")
+        dlg.transient(self)
+        ctk.CTkLabel(dlg, text=app.t("proj.name_prompt"), anchor="w", justify="left", wraplength=460).pack(
+            fill="x", padx=16, pady=(16, 6))
+        var = tk.StringVar()
+        ent = ctk.CTkEntry(dlg, textvariable=var)
+        ent.pack(fill="x", padx=16)
+        msg = ctk.CTkLabel(dlg, text="", anchor="w", justify="left", wraplength=460, text_color="#b00020")
+        msg.pack(fill="x", padx=16, pady=(6, 0))
+        bar = ctk.CTkFrame(dlg, fg_color="transparent")
+        bar.pack(side="bottom", fill="x", padx=16, pady=14)
+        ok = ctk.CTkButton(bar, text=app.t("proj.create"), state="disabled")
+        out: Dict[str, Optional[str]] = {"name": None}
+
+        def check(*_a) -> None:
+            n = var.get()
+            if not n:
+                text, good = "", False
+            elif not hp.valid_name(n):
+                text, good = app.t("proj.name_invalid"), False
+            elif hp.name_taken(app.project_root, n):
+                text, good = app.t("proj.name_exists"), False
+            else:
+                text, good = "", True
+            msg.configure(text=text)
+            ok.configure(state="normal" if good else "disabled")
+
+        def accept(_e=None) -> None:
+            if str(ok.cget("state")) == "normal":
+                out["name"] = var.get()
+                dlg.destroy()
+
+        var.trace_add("write", check)
+        ok.configure(command=accept)
+        ok.pack(side="right")
+        ctk.CTkButton(bar, text=app.t("ui.cancelar"), fg_color="#5b6b78", command=dlg.destroy).pack(
+            side="right", padx=8)
+        ent.bind("<Return>", accept)
+        dlg.bind("<Escape>", lambda _e: dlg.destroy())
+
+        def focus() -> None:
+            try:
+                if dlg.winfo_exists():
+                    dlg.grab_set()
+                    ent.focus_set()
+            except tk.TclError:
+                pass
+
+        dlg.after(200, focus)
+        self.wait_window(dlg)
+        return out["name"]
+
+
 class App(ctk.CTk):
-    def __init__(self) -> None:
+    def __init__(self, use_projects: bool = True) -> None:
         prefs = load_prefs()
         pct = int(prefs.get("scale", 0)) or detect_scale()
         self.lang = prefs.get("lang", "es") if prefs.get("lang") in i18n.available() else "es"
@@ -212,38 +380,72 @@ class App(ctk.CTk):
         super().__init__()
         self.title("Hexbeam Studio")
         self._fit_window()
-        self.design = Design()
-        self.design.bands = default_bands(list(BAND_DB.keys()))
-        for b in self.design.bands:
-            b.active = b.name in ("20m", "17m", "15m", "12m", "10m")
-        self.design.settings.nec2c = find_nec2c("")
-        self.result: Optional[OptResult] = None
+        self.use_projects = use_projects
+        self.project_root = (str(prefs.get("project_root") or "") or hp.default_root()) if use_projects \
+            else hp.default_root()
+        self.project_dir = ""          # folder of the open project ("" = none)
+        self.project_meta: dict = {}
+        self.proj_win: Optional[ProjectWindow] = None
+        self._saved_sig: Optional[tuple] = None      # what the project files hold (see ``_autosave``)
+        self._saved_result: Optional[OptResult] = None
+        self._save_err = ""
+        self._load_warning = ""
+        self._startup_error = ""
         self.worker_kind = ""          # "sim" or "opt": what the running worker does
-        self.chk_new: set = set()      # bands ticked in the results table: the next optimisation treats them as new
-        self.build: Optional[Build] = None
-        self.figs: Dict[str, str] = {}
         self.fig_dir = tempfile.mkdtemp(prefix="hexbeam_gui_")
         self.q: "queue.Queue" = queue.Queue()
         self.cancel_ev = threading.Event()
         self.worker: Optional[threading.Thread] = None
         self.exporting = False         # an export thread is running
+        self._last_prog = ""
+        self.eta = EtaClock()
+        self.bv: Dict[str, dict] = {}
+        self.tab_names: List[str] = []
+        self._fresh_state()
+        startup_ui: Optional[dict] = None
+        last = str(prefs.get("last_project") or "") if use_projects else ""
+        if last and hp.is_project(last):
+            try:
+                startup_ui = self._load_project_state(last)
+            except hp.ProjectError as e:
+                self._startup_error = str(e)
+        self._build_ui()
+        if startup_ui is not None:
+            self._apply_ui(startup_ui)
+            self._saved_sig = self._state_sig()[1]
+        self.after(150, self._poll)
+        self._project_jobs: Dict[str, str] = {}      # pending ``after`` jobs of the project machinery
+        if use_projects:
+            self._project_jobs["tick"] = self.after(AUTOSAVE_MS, self._autosave_tick)
+            self._project_jobs["startup"] = self.after(300, self._startup_dialog)
+
+    def _fresh_state(self, out_path: Optional[str] = None) -> None:
+        """The state of a project that was just created: default design, no result, nothing drawn."""
+        self.design = Design()
+        self.design.bands = default_bands(list(BAND_DB.keys()))
+        for b in self.design.bands:
+            b.active = b.name in ("20m", "17m", "15m", "12m", "10m")
+        self.design.settings.nec2c = find_nec2c("")
+        self.design.settings.lang = self.lang
+        self.result: Optional[OptResult] = None
+        self.chk_new: set = set()      # bands ticked in the results table: the next optimisation treats them as new
+        self.build: Optional[Build] = None
+        self.figs: Dict[str, str] = {}
         self.result_key = ""           # ``simulation_key`` of the design the result belongs to
         self.cur_fig = "top"
         self.plan_sheets: List[Tuple[str, str, str]] = []   # (key, PNG path, title) of the drawn sheets
         self.plan_sig: Optional[Tuple[str, str]] = None     # (design JSON, language) the sheets belong to
         self.plan_cur = 0                                   # index of the sheet on display
         self._quality = "normal"
-        self.out_path = os.path.join(os.path.expanduser("~"), "hexbeam_out")
+        self.out_path = out_path or os.path.join(os.path.expanduser("~"), "hexbeam_out")
         self.band3d = ""
         self.view3d = "iso"            # camera preset of the 3-D antenna
         self.zoom3d = 1.0
+        self.mode3d = "antenna"        # "antenna" | "pattern"
+        self.cam3d_pending: Optional[Tuple[float, float]] = None   # camera to restore on the next 3-D drawing
         self._dense = (None, None)     # (band evaluation, its dense pattern grid)
         self.log_buf: List[str] = []
-        self._last_prog = ""
-        self.eta = EtaClock()
-        self.bv: Dict[str, dict] = {}
-        self._build_ui()
-        self.after(150, self._poll)
+        self.exp_lines: List[str] = []
 
     # ------------------------------------------------------------------ helpers
     def t(self, key: str) -> str:
@@ -261,7 +463,12 @@ class App(ctk.CTk):
         return HelpIcon(parent, self, key)
 
     def _save_prefs(self) -> None:
-        save_prefs({"lang": self.lang, "scale": self.scale_pct})
+        p = load_prefs()
+        p.update({"lang": self.lang, "scale": self.scale_pct})
+        if self.use_projects:
+            p["project_root"] = self.project_root
+            p["last_project"] = self.project_dir
+        save_prefs(p)
 
     def _tree(self, parent, cols, widths, height=8):
         style = ttk.Style()
@@ -309,6 +516,9 @@ class App(ctk.CTk):
         self.lang_menu.set(i18n.language_name(self.lang))
         self.lang_menu.pack(side="right")
         ctk.CTkLabel(top, text=self.t('ui.idioma')).pack(side="right", padx=6)
+        self.btn_proj = ctk.CTkButton(top, text=self.t("ui.proyecto"), width=96, fg_color="#1f7a8c",
+                                      command=self.open_project_window)
+        self.btn_proj.pack(side="right", padx=(0, 18))
 
         self.tabs = ctk.CTkTabview(self, command=self._on_tab)
         self.tabs.pack(fill="both", expand=True, padx=10, pady=8)
@@ -316,6 +526,7 @@ class App(ctk.CTk):
                  self.t('ui.simular_optimizar'),
                  self.t('ui.construccion'), self.t('ui.graficos'), self.t("ui.tab_3d"),
                  self.t('ui.exportar')]
+        self.tab_names = names
         self.tab = {}
         for n in names:
             self.tab[n] = self.tabs.add(n)
@@ -329,8 +540,15 @@ class App(ctk.CTk):
         self.status = ctk.CTkLabel(self, text=self.t('ui.listo'), anchor="w",
                                    text_color="#34495e")
         self.status.pack(fill="x", padx=12, pady=(0, 6))
+        if self.use_projects and not self.project_dir:
+            self.status.configure(text=self.t("proj.no_project"))
         self._refresh_all()
         self._set_busy(bool(self.worker and self.worker.is_alive()))
+        self._update_title()
+
+    def _update_title(self) -> None:
+        name = os.path.basename(self.project_dir) if self.project_dir else ""
+        self.title("Hexbeam Studio - %s" % name if name else "Hexbeam Studio")
 
     def _set_lang(self, shown: str) -> None:
         v = self.lang_codes.get(shown, shown)
@@ -837,7 +1055,8 @@ class App(ctk.CTk):
                           command=lambda _v: self._draw3d()).pack(side="left")
         self._help(bar, "view3d_band").pack(side="left", padx=8)
         self.mode3d_names = {self.t("ui.view3d_antenna"): "antenna", self.t("ui.view3d_pattern"): "pattern"}
-        self.mode3d_var = tk.StringVar(value=self.t("ui.view3d_antenna"))
+        self.mode3d_var = tk.StringVar(value=next(
+            (k for k, v in self.mode3d_names.items() if v == self.mode3d), self.t("ui.view3d_antenna")))
         ctk.CTkSegmentedButton(bar, values=list(self.mode3d_names), variable=self.mode3d_var,
                                command=lambda _v: self._draw3d(True)).pack(side="left", padx=6)
         bar2 = ctk.CTkFrame(p, fg_color="transparent")
@@ -878,10 +1097,11 @@ class App(ctk.CTk):
         """Redraw the 3-D tab: the constructed antenna or the radiation pattern of the band.
         The camera the user set with the mouse is kept unless a preset is chosen."""
         self.band3d = self.band3d_var.get()
+        self.mode3d = self.mode3d_names.get(self.mode3d_var.get(), "antenna")
         old = self.fig3d.axes[0] if self.fig3d.axes and hasattr(self.fig3d.axes[0], "elev") else None
         cam = (old.elev, old.azim) if old is not None and not keep_view else None
         self.fig3d.clear()
-        antenna = self.mode3d_names.get(self.mode3d_var.get(), "antenna") == "antenna"
+        antenna = self.mode3d == "antenna"
         ev = self.result.evals.get(self.band3d) if self.result else None
         if antenna:
             if not (self.build and self.design.params):
@@ -889,6 +1109,8 @@ class App(ctk.CTk):
             else:
                 ax = self.fig3d.add_subplot(111, projection="3d")
                 draw_antenna3d(ax, self.design, self.build, self.lang, self.view3d)
+                if cam is None and self.cam3d_pending:        # the camera of a project that was just opened
+                    cam, self.cam3d_pending = self.cam3d_pending, None
                 if cam:
                     ax.view_init(elev=cam[0], azim=cam[1])
                 ax.set_box_aspect(ax.get_box_aspect(), zoom=self.zoom3d)
@@ -920,6 +1142,7 @@ class App(ctk.CTk):
         ctk.CTkButton(f, text=self.t('ui.abrir_carpeta'),
                       command=self._open_out, fg_color="#5b6b78").pack(side="left")
         self.exp_log = ctk.CTkTextbox(p, height=380)
+        self.exp_log.insert("end", "".join(x + "\n" for x in self.exp_lines))
         self.exp_log.pack(fill="both", expand=True, padx=6, pady=8)
 
     def _browse_out(self) -> None:
@@ -947,6 +1170,8 @@ class App(ctk.CTk):
             msg = "%s %s" % (self.eta.stamp(), msg)
             self.log_buf.append(msg)
             box = self.log
+        if box is getattr(self, "exp_log", None):
+            self.exp_lines.append(msg)
         box.insert("end", msg + "\n")
         box.see("end")
 
@@ -1125,6 +1350,7 @@ class App(ctk.CTk):
         else:
             self.status.configure(text_color="#34495e")
         self._say(self.t('ui.terminado'))
+        self._autosave_safe()
 
     def _export(self) -> None:
         if not self.result:
@@ -1140,6 +1366,7 @@ class App(ctk.CTk):
             return
         out = self.out_dir.get()
         self.exp_log.delete("1.0", "end")
+        self.exp_lines.clear()
         d, r = copy.deepcopy((self.design, self.result))
         lang = self.lang
         self.exporting = True
@@ -1188,6 +1415,269 @@ class App(ctk.CTk):
         self.result = None
         self.figs = {}
         self._build_ui()
+
+    # ------------------------------------------------------------- projects
+    def open_project_window(self) -> None:
+        """The Project button: main directory, new project, change project."""
+        if not self.use_projects:
+            return
+        if self.proj_win is not None:
+            try:
+                if self.proj_win.winfo_exists():
+                    self.proj_win.lift()
+                    self.proj_win.focus_force()
+                    return
+            except tk.TclError:
+                pass
+        self.proj_win = ProjectWindow(self)
+
+    def _startup_dialog(self) -> None:
+        """First start (or the last project is gone): the Project window opens to create a project."""
+        if self._startup_error:
+            messagebox.showerror("Hexbeam", self.t("proj.load_error") % self._startup_error)
+            self._startup_error = ""
+        if self._load_warning:
+            messagebox.showwarning("Hexbeam", self.t("proj.result_warn") % self._load_warning)
+            self._load_warning = ""
+        if not self.project_dir:
+            self.open_project_window()
+
+    def set_project_root(self, path: str) -> bool:
+        """Change the main directory (the folder that holds the projects)."""
+        root = os.path.normpath(os.path.abspath(os.path.expanduser(path.strip())))
+        if os.path.exists(root) and not os.path.isdir(root):
+            messagebox.showerror("Hexbeam", self.t("proj.root_invalid") % root)
+            return False
+        self.project_root = root
+        self._save_prefs()
+        return True
+
+    def _project_busy(self) -> bool:
+        if self._busy() or self.exporting:
+            messagebox.showinfo("Hexbeam", self.t("proj.busy"))
+            return True
+        return False
+
+    @staticmethod
+    def _raw(var):
+        try:
+            return var.get()
+        except (tk.TclError, ValueError):
+            return None
+
+    def _ui_snapshot(self) -> dict:
+        """Every state of the interface that the design does not hold: the text of every entry (also what has
+        not been applied yet), the checks, the tab, the figure and the 3-D camera, the logs."""
+        bands = {}
+        for name, d in self.bv.items():
+            bands[name] = {"a": bool(self._raw(d["a"])), "lo": self._raw(d["lo"]), "hi": self._raw(d["hi"]),
+                           "w": self._raw(d["w"])}
+        try:
+            tab = self.tab_names.index(self.tabs.get())
+        except (ValueError, tk.TclError):
+            tab = 0
+        ax = self.fig3d.axes[0] if self.fig3d.axes else None
+        if ax is not None and hasattr(ax, "elev"):
+            cam = [float(ax.elev), float(ax.azim)]
+        else:
+            cam = list(self.cam3d_pending) if self.cam3d_pending else None
+        return {
+            "lang": self.lang,
+            "tab": tab,
+            "bands": bands,
+            "settings": {k: self._raw(v) for k, v in self.sv.items()},
+            "custom_band": [self._raw(self.cb_name), self._raw(self.cb_lo), self._raw(self.cb_hi)],
+            "out_dir": self._raw(self.out_dir),
+            "chk_new": sorted(self.chk_new),
+            "result_key": self.result_key,
+            "cur_fig": self.cur_fig,
+            "plan_cur": self.plan_cur,
+            "band3d": self._raw(self.band3d_var) or self.band3d,
+            "mode3d": self.mode3d_names.get(self._raw(self.mode3d_var), self.mode3d),
+            "view3d": self.view3d,
+            "zoom3d": self.zoom3d,
+            "cam3d": cam,
+            "log": list(self.log_buf),
+            "export_log": list(self.exp_lines),
+        }
+
+    def _state_sig(self) -> Tuple[dict, tuple]:
+        ui = self._ui_snapshot()
+        return ui, (json.dumps(ui, sort_keys=True), self.design.to_json())
+
+    def _autosave(self, force: bool = False) -> None:
+        """Write the project files when the state or the result changed since they were last written."""
+        if not (self.use_projects and self.project_dir):
+            return
+        ui, sig = self._state_sig()
+        if force or self.result is not self._saved_result:
+            hp.save_result(self.project_dir, self.result)
+            self._saved_result = self.result
+        if force or sig != self._saved_sig:
+            hp.save_state(self.project_dir, self.design, ui, self.project_meta)
+            self._saved_sig = sig
+
+    def _autosave_safe(self) -> None:
+        """``_autosave`` that reports a failure on the status line (once) instead of raising."""
+        try:
+            self._autosave()
+            self._save_err = ""
+        except hp.ProjectError as e:
+            if str(e) != self._save_err:
+                self._save_err = str(e)
+                self.status.configure(text=self.t("proj.save_error") % e, text_color="#b00020")
+
+    def _autosave_tick(self) -> None:
+        self._autosave_safe()
+        self._project_jobs["tick"] = self.after(AUTOSAVE_MS, self._autosave_tick)
+
+    def _flush(self) -> bool:
+        """Save the open project before leaving it; False (and a message) when that fails."""
+        try:
+            self._autosave()
+            return True
+        except hp.ProjectError as e:
+            messagebox.showerror("Hexbeam", self.t("proj.save_error") % e)
+            return False
+
+    def _load_project_state(self, path: str) -> dict:
+        """Read the project folder into the application state (no widget is touched) and return the saved
+        state of the interface for ``_apply_ui``.  Raises ``ProjectError`` before changing anything."""
+        design, ui, meta, result, warn = hp.load_project(path)
+        self._fresh_state()
+        self.design = design
+        if not self.design.settings.nec2c:
+            self.design.settings.nec2c = find_nec2c("")
+        for code in (self.design.settings.lang, ui.get("lang")):
+            if code in i18n.available():
+                self.lang = code
+                break
+        self.design.settings.lang = self.lang
+        self.result = result
+        self.result_key = str(ui.get("result_key") or "") or (simulation_key(design) if result else "")
+        self.chk_new = {x for x in ui.get("chk_new", []) if isinstance(x, str)}
+        if ui.get("cur_fig") in FIG_TABS + ["plans"]:
+            self.cur_fig = ui["cur_fig"]
+        for key, kind in (("plan_cur", int), ("zoom3d", float)):
+            try:
+                v = kind(ui.get(key, getattr(self, key)))
+                setattr(self, key, max(0, v) if kind is int else min(4.0, max(0.4, v)))
+            except (TypeError, ValueError):
+                pass
+        if ui.get("view3d") in ("iso", "top", "front", "side"):
+            self.view3d = ui["view3d"]
+        if ui.get("mode3d") in ("antenna", "pattern"):
+            self.mode3d = ui["mode3d"]
+        if isinstance(ui.get("band3d"), str):
+            self.band3d = ui["band3d"]
+        cam = ui.get("cam3d")
+        if isinstance(cam, list) and len(cam) == 2 and all(isinstance(x, (int, float)) for x in cam):
+            self.cam3d_pending = (float(cam[0]), float(cam[1]))
+        q = (ui.get("settings") or {}).get("quality")
+        if q in QUALITY:
+            self._quality = q
+        self.out_path = str(ui.get("out_dir") or os.path.join(path, "export"))
+        self.log_buf = [str(x) for x in ui.get("log", [])]
+        self.exp_lines = [str(x) for x in ui.get("export_log", [])]
+        if result is not None:                  # the figures of the result are drawn again from it
+            try:
+                self.build = make_build(self.design, self.lang)
+                self.figs = make_figures(self.design, result, self.build, self.fig_dir, self.lang, plans=False)
+            except Exception as e:  # noqa: BLE001
+                self.log_buf.append("figures: %s" % e)
+        self.project_dir = os.path.normpath(path)
+        self.project_meta = meta
+        self._saved_result = result             # it is already in the folder
+        self._saved_sig = None
+        self._load_warning = warn
+        return ui
+
+    def _apply_ui(self, ui: dict) -> None:
+        """Put the saved raw state into the widgets that ``_build_ui`` created from the design."""
+        def put(var, value) -> None:
+            if value is None:
+                return
+            try:
+                var.set(bool(value) if isinstance(var, tk.BooleanVar) else str(value))
+            except (tk.TclError, ValueError, TypeError):
+                pass
+
+        for name, d in (ui.get("bands") or {}).items():
+            w = self.bv.get(name)
+            if w and isinstance(d, dict):
+                put(w["a"], d.get("a"))
+                for k in ("lo", "hi", "w"):
+                    put(w[k], d.get(k))
+        for k, v in (ui.get("settings") or {}).items():
+            if k in self.sv:
+                put(self.sv[k], v)
+        cb = ui.get("custom_band")
+        if isinstance(cb, list) and len(cb) == 3:
+            for var, v in zip((self.cb_name, self.cb_lo, self.cb_hi), cb):
+                put(var, v)
+        put(self.out_dir, ui.get("out_dir"))
+        try:
+            idx = int(ui.get("tab", 0))
+            if 0 <= idx < len(self.tab_names):
+                self.tabs.set(self.tab_names[idx])
+                self._on_tab()
+        except (TypeError, ValueError, tk.TclError):
+            pass
+
+    def new_project(self, name: str) -> bool:
+        """Create ``<main directory>/<name>``: it starts from the default design and becomes the open project."""
+        if self._project_busy():
+            return False
+        if not hp.valid_name(name):
+            messagebox.showerror("Hexbeam", self.t("proj.create_error") % self.t("proj.name_invalid"))
+            return False
+        if not self._flush():
+            return False
+        path = hp.project_path(self.project_root, name)
+        try:
+            os.makedirs(self.project_root, exist_ok=True)
+            if hp.name_taken(self.project_root, name):
+                raise hp.ProjectError(self.t("proj.name_exists"))
+            os.makedirs(path)
+        except (OSError, hp.ProjectError) as e:
+            messagebox.showerror("Hexbeam", self.t("proj.create_error") % e)
+            return False
+        self._fresh_state(out_path=os.path.join(path, "export"))
+        self.project_dir = os.path.normpath(path)
+        self.project_meta = {"created": hp.now_iso()}
+        self._saved_sig, self._saved_result = None, None
+        self._build_ui()
+        try:
+            self._autosave(force=True)
+        except hp.ProjectError as e:
+            messagebox.showerror("Hexbeam", self.t("proj.save_error") % e)
+        self._save_prefs()
+        self.status.configure(text=self.t("proj.loaded") % name)
+        return True
+
+    def switch_project(self, name: str) -> bool:
+        """Open the project ``name`` of the main directory."""
+        if self._project_busy():
+            return False
+        path = os.path.normpath(hp.project_path(self.project_root, name))
+        if path == self.project_dir:
+            return True
+        if not self._flush():
+            return False
+        try:
+            ui = self._load_project_state(path)
+        except hp.ProjectError as e:
+            messagebox.showerror("Hexbeam", self.t("proj.load_error") % e)
+            return False
+        self._build_ui()
+        self._apply_ui(ui)
+        self._saved_sig = self._state_sig()[1]
+        self._save_prefs()
+        self.status.configure(text=self.t("proj.loaded") % name)
+        if self._load_warning:
+            messagebox.showwarning("Hexbeam", self.t("proj.result_warn") % self._load_warning)
+            self._load_warning = ""
+        return True
 
     # ------------------------------------------------------------- refresh
     def _refresh_all(self) -> None:
@@ -1248,6 +1738,15 @@ class App(ctk.CTk):
     def destroy(self) -> None:
         """Stop a running job, give it a moment to finish its nec2c processes and remove the
         folder of the temporary figures."""
+        try:
+            self._autosave()
+        except Exception:  # noqa: BLE001 - the window is closing: nothing more can be done about it
+            pass
+        for job in self._project_jobs.values():
+            try:
+                self.after_cancel(job)
+            except tk.TclError:
+                pass
         self.cancel_ev.set()
         w = self.worker
         if w is not None and w.is_alive():

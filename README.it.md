@@ -93,6 +93,25 @@ schermi ad alta densità). La scala viene rilevata automaticamente su Linux ed e
 `~/.hexbeam_gui.json`. I due selettori sono disabilitati mentre è in corso un calcolo. L'icona arancione scuro **?**
 accanto a ogni opzione mostra un aiuto (fino a 1024 caratteri) quando si passa il mouse.
 
+### Progetti
+
+Il pulsante **Progetto** (a sinistra del selettore della lingua) apre una finestra con:
+
+- **Cartella principale**: la cartella che contiene tutti i progetti; per impostazione predefinita `~/hexbeam_studio`
+  (la cartella `hexbeam_studio` nella home dell'utente).
+- **Nuovo progetto**: chiede il nome del progetto, che può contenere solo le lettere A-Z, le cifre 0-9, il trattino basso (_) e il trattino (-) (senza spazi);
+  è il nome della cartella del progetto dentro la cartella principale.
+- **Cambia progetto**: elenca i progetti della cartella principale; sceglierne uno lo carica.
+
+Un progetto è una cartella con `project.json` (il progetto di calcolo e tutti gli stati dell'interfaccia: il testo di
+ogni campo, anche se non ancora applicato, le bande, la scheda e il grafico aperti, la camera 3D, i registri) e
+`result.json` (il risultato dell'ultima simulazione o ottimizzazione). Entrambi vengono scritti da soli, entro un secondo
+da qualsiasi modifica di un parametro o di un risultato, al termine di un calcolo e alla chiusura del programma. Il
+programma parte sempre con l'ultimo progetto usato; la prima volta apre la finestra Progetto per crearne uno. I rapporti
+di un progetto vengono esportati per impostazione predefinita nella sua cartella `export/`. Non si può cambiare progetto
+mentre è in corso un calcolo. La lingua fa parte del progetto; la scala dell'interfaccia è un'impostazione del computer e
+resta in `~/.hexbeam_gui.json`.
+
 ### 1. Progetto
 
 ![Scheda Progetto](docs/images/it/01_design.png)
@@ -352,6 +371,7 @@ del F/B.
 | `src/hexbeam_plans.py` | Disegni di costruzione: i fogli A4 con le dimensioni calcolate |
 | `src/hexbeam_run.py` | Preset di qualità, `optimise()` ed `export_all()` condivisi da CLI e GUI |
 | `src/hexbeam_gui.py` | Interfaccia CustomTkinter |
+| `src/hexbeam_project.py` | Cartelle di progetto: nomi, salvataggio atomico, file di progetto, stato dell'interfaccia e risultato |
 | `src/i18n/` | Un modulo per lingua (`lang_en.py`, `lang_es.py`, `lang_it.py`) |
 | `nec_win/` | `nec2c.exe` per Windows, trovato automaticamente su quel sistema |
 | `tests/` | Test unitari |
